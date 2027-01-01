@@ -5,6 +5,9 @@ import { Slider } from '../../components/ui/Slider';
 import { formatDuration } from '../../lib/utils';
 import type { WaveformStyle } from './waveformRenderer';
 
+const AUDIO_ACCEPT =
+  'audio/*,video/*,.opus,.ogg,.oga,.m4a,.mp3,.wav,.aac,.mov,.mp4,.webm';
+
 interface AudiogramInspectorProps {
   audioName: string | null;
   audioDuration: number;
@@ -111,9 +114,9 @@ export function AudiogramInspector({
         ) : (
           <Dropzone
             compact
-            accept="audio/*,video/*"
-            title="Drop podcast audio or video"
-            subtitle="MP3, WAV, M4A, MP4"
+            accept={AUDIO_ACCEPT}
+            title="Drop audio, video, or voice note"
+            subtitle="MP3, WAV, M4A, MOV, WhatsApp .OPUS"
             onFiles={(files) => files[0] && onAudioFile(files[0])}
           />
         )}

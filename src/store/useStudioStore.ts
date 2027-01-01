@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import type { ExportJobState, ThemeMode, ToastItem, ToolId } from '../types/studio';
+import type {
+  ExportedMediaAsset,
+  ExportJobState,
+  ThemeMode,
+  ToastItem,
+  ToolId,
+} from '../types/studio';
+
+export type StudioView = 'home' | 'studio';
 
 export interface StageTelemetry {
   resolution?: string;
@@ -8,6 +16,7 @@ export interface StageTelemetry {
 }
 
 interface StudioState {
+  view: StudioView;
   activeTool: ToolId;
   theme: ThemeMode;
   inspectorOpen: boolean;
@@ -20,6 +29,8 @@ interface StudioState {
   exportJob: ExportJobState;
   toasts: ToastItem[];
 
+  openTool: (tool: ToolId) => void;
+  goHome: () => void;
   setActiveTool: (tool: ToolId) => void;
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
@@ -35,6 +46,16 @@ interface StudioState {
 
   startExport: (title: string, stage: string, onCancel?: () => void) => void;
   updateExport: (progress: number, stage?: string) => void;
+  setExportAssets: (
+    assets: ExportedMediaAsset[],
+    primaryDownload: { filename: string; blob: Blob } | null,
+  ) => void;
+  openExportReady: (
+    title: string,
+    stage: string,
+    assets: ExportedMediaAsset[],
+    primaryDownload: { filename: string; blob: Blob } | null,
+  ) => void;
   completeExport: (stage?: string) => void;
   failExport: (error: string) => void;
   closeExport: () => void;
@@ -51,9 +72,12 @@ const INITIAL_EXPORT_JOB: ExportJobState = {
   isComplete: false,
   error: null,
   onCancel: undefined,
+  assets: [],
+  primaryDownload: null,
 };
 
 export const useStudioStore = create<StudioState>((set, get) => ({
+  view: 'home',
   activeTool: 'carousel',
   theme: 'dark',
   inspectorOpen: true,
@@ -65,6 +89,26 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   exportJob: INITIAL_EXPORT_JOB,
   toasts: [],
+
+  openTool: (tool) => {
+    const isNarrowScreen = typeof window !== 'undefined' && window.innerWidth < 768;
+    set({
+      view: 'studio',
+      activeTool: tool,
+      inspectorOpen: !isNarrowScreen,
+      exportAction: null,
+      exportDisabled: false,
+      exportLabel: 'Export',
+    });
+  },
+
+  goHome: () =>
+    set({
+      view: 'home',
+      exportAction: null,
+      exportDisabled: false,
+      exportLabel: 'Export',
+    }),
 
   setActiveTool: (tool) =>
     set({
@@ -104,6 +148,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         isComplete: false,
         error: null,
         onCancel,
+        assets: [],
+        primaryDownload: null,
       },
     }),
 
@@ -115,6 +161,30 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         stage: stage ?? state.exportJob.stage,
       },
     })),
+
+  setExportAssets: (assets, primaryDownload) =>
+    set((state) => ({
+      exportJob: {
+        ...state.exportJob,
+        assets,
+        primaryDownload,
+      },
+    })),
+
+  openExportReady: (title, stage, assets, primaryDownload) =>
+    set({
+      exportJob: {
+        isOpen: true,
+        title,
+        stage,
+        progress: 100,
+        isComplete: true,
+        error: null,
+        onCancel: undefined,
+        assets,
+        primaryDownload,
+      },
+    }),
 
   completeExport: (stage = 'Export complete') =>
     set((state) => ({

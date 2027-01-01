@@ -18,6 +18,13 @@ export interface ToolDefinition {
   shortcut: string;
 }
 
+export interface ExportedMediaAsset {
+  filename: string;
+  blob: Blob;
+  mimeType: string;
+  size: number;
+}
+
 export interface ExportJobState {
   isOpen: boolean;
   title: string;
@@ -26,6 +33,8 @@ export interface ExportJobState {
   isComplete: boolean;
   error: string | null;
   onCancel?: () => void;
+  assets: ExportedMediaAsset[];
+  primaryDownload: { filename: string; blob: Blob } | null;
 }
 
 export interface ToastItem {

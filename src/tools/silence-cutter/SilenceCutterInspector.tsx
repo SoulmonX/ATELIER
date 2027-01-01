@@ -1,41 +1,46 @@
-import { FileCode2, Film, Scissors, Trash2 } from 'lucide-react';
+import { FileCode2, Film, Music, Scissors, Trash2 } from 'lucide-react';
 import { Dropzone } from '../../components/ui/Dropzone';
 import { Slider } from '../../components/ui/Slider';
 import { Button } from '../../components/ui/Button';
 import { formatDuration } from '../../lib/utils';
 import type { SilenceAnalysisResult } from '../../lib/media/audioEngine';
 
+export const DEAD_AIR_MEDIA_ACCEPT =
+  'video/*,audio/*,.opus,.ogg,.oga,.m4a,.mp3,.wav,.aac,.mov,.mp4,.webm';
+
 interface SilenceCutterInspectorProps {
   fileName: string | null;
+  isAudioOnly: boolean;
   thresholdDb: number;
   minSilenceMs: number;
   paddingMs: number;
   autoSkipPreview: boolean;
   analysis: SilenceAnalysisResult | null;
-  onUploadVideo: (file: File) => void;
-  onClearVideo: () => void;
+  onUploadMedia: (file: File) => void;
+  onClearMedia: () => void;
   onThresholdDbChange: (v: number) => void;
   onMinSilenceMsChange: (v: number) => void;
   onPaddingMsChange: (v: number) => void;
   onAutoSkipPreviewChange: (v: boolean) => void;
-  onExportMp4: () => void;
+  onExportPrimary: () => void;
   onExportXml: () => void;
 }
 
 export function SilenceCutterInspector({
   fileName,
+  isAudioOnly,
   thresholdDb,
   minSilenceMs,
   paddingMs,
   autoSkipPreview,
   analysis,
-  onUploadVideo,
-  onClearVideo,
+  onUploadMedia,
+  onClearMedia,
   onThresholdDbChange,
   onMinSilenceMsChange,
   onPaddingMsChange,
   onAutoSkipPreviewChange,
-  onExportMp4,
+  onExportPrimary,
   onExportXml,
 }: SilenceCutterInspectorProps) {
   const savedPct =
@@ -45,23 +50,27 @@ export function SilenceCutterInspector({
 
   return (
     <>
-      {/* Video Intake */}
+      {/* Media Intake */}
       <section className="space-y-2.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-          Source Video
+          Source Media
         </p>
 
         {fileName ? (
           <div className="flex items-center justify-between rounded-xl border border-hairline bg-canvas px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Film className="h-3.5 w-3.5 shrink-0 text-accent" />
+              {isAudioOnly ? (
+                <Music className="h-3.5 w-3.5 shrink-0 text-accent" />
+              ) : (
+                <Film className="h-3.5 w-3.5 shrink-0 text-accent" />
+              )}
               <span className="truncate text-xs font-medium text-ink">{fileName}</span>
             </div>
             <button
               type="button"
-              onClick={onClearVideo}
+              onClick={onClearMedia}
               className="ml-2 cursor-pointer rounded p-1 text-ink-muted hover:bg-danger/15 hover:text-danger"
-              title="Remove video"
+              title="Remove media"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -69,10 +78,10 @@ export function SilenceCutterInspector({
         ) : (
           <Dropzone
             compact
-            accept="video/*"
-            title="Drop talking-head video"
-            subtitle="MP4, MOV, WEBM · 100% local"
-            onFiles={(files) => files[0] && onUploadVideo(files[0])}
+            accept={DEAD_AIR_MEDIA_ACCEPT}
+            title="Drop video or voice note"
+            subtitle="MP4, MOV, MP3, M4A, WhatsApp .OPUS"
+            onFiles={(files) => files[0] && onUploadMedia(files[0])}
           />
         )}
       </section>
@@ -163,10 +172,10 @@ export function SilenceCutterInspector({
           variant="primary"
           className="w-full"
           disabled={!analysis}
-          onClick={onExportMp4}
+          onClick={onExportPrimary}
           icon={<Scissors className="h-3.5 w-3.5" />}
         >
-          Export Trimmed MP4
+          {isAudioOnly ? 'Export Trimmed WAV' : 'Export Trimmed MP4'}
         </Button>
 
         <Button

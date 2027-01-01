@@ -9,10 +9,47 @@ import type {
   MockupMotionId,
 } from './deviceFrames';
 
+export type MockupQualityId = 'standard-1080p' | 'master-1080p60' | 'max-4k';
+
+export const MOCKUP_QUALITIES: Array<{
+  id: MockupQualityId;
+  label: string;
+  spec: string;
+  scale: 1 | 2;
+  fps: number;
+  bitrate: number;
+}> = [
+  {
+    id: 'standard-1080p',
+    label: '1080p Standard',
+    spec: '1× PNG · 30fps · 10 Mbps MP4',
+    scale: 1,
+    fps: 30,
+    bitrate: 10_000_000,
+  },
+  {
+    id: 'master-1080p60',
+    label: '1080p · 60fps Smooth',
+    spec: '1× PNG · 60fps · 18 Mbps MP4',
+    scale: 1,
+    fps: 60,
+    bitrate: 18_000_000,
+  },
+  {
+    id: 'max-4k',
+    label: '4K UHD Max (2×)',
+    spec: '4K Retina PNG · 30fps · 35 Mbps MP4',
+    scale: 2,
+    fps: 30,
+    bitrate: 35_000_000,
+  },
+];
+
 interface MockupInspectorProps {
   media: MockupMedia | null;
   device: DeviceFrameId;
   aspect: MockupAspectId;
+  quality: MockupQualityId;
   wallpaper: WallpaperPreset;
   browserUrl: string;
   deviceScalePct: number;
@@ -26,6 +63,7 @@ interface MockupInspectorProps {
   onClearMedia: () => void;
   onDeviceChange: (d: DeviceFrameId) => void;
   onAspectChange: (a: MockupAspectId) => void;
+  onQualityChange: (q: MockupQualityId) => void;
   onWallpaperChange: (wp: WallpaperPreset) => void;
   onBrowserUrlChange: (url: string) => void;
   onDeviceScaleChange: (v: number) => void;
@@ -48,6 +86,7 @@ export function MockupInspector({
   media,
   device,
   aspect,
+  quality,
   wallpaper,
   browserUrl,
   deviceScalePct,
@@ -61,6 +100,7 @@ export function MockupInspector({
   onClearMedia,
   onDeviceChange,
   onAspectChange,
+  onQualityChange,
   onWallpaperChange,
   onBrowserUrlChange,
   onDeviceScaleChange,
@@ -168,6 +208,39 @@ export function MockupInspector({
               </button>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Export Quality */}
+      <section className="space-y-2 border-t border-hairline pt-4">
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+          Export Quality
+        </p>
+
+        <div className="space-y-1.5">
+          {MOCKUP_QUALITIES.map((q) => {
+            const active = quality === q.id;
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => onQualityChange(q.id)}
+                className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                  active
+                    ? 'border-accent bg-accent/15'
+                    : 'border-hairline bg-canvas hover:border-hairline-strong'
+                }`}
+              >
+                <div>
+                  <p className={`text-xs font-medium ${active ? 'text-accent' : 'text-ink'}`}>
+                    {q.label}
+                  </p>
+                  <p className="font-mono text-[10px] text-ink-muted">{q.spec}</p>
+                </div>
+                {active && <span className="h-2 w-2 rounded-full bg-accent" />}
+              </button>
+            );
+          })}
         </div>
       </section>
 

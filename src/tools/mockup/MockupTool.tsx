@@ -7,7 +7,11 @@ import { STUDIO_WALLPAPERS } from '../../lib/canvas/wallpapers';
 import { encodeCanvasAnimationToMp4 } from '../../lib/media/mp4Encoder';
 import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUrlRegistry';
 import { formatBytes } from '../../lib/utils';
-import { MockupInspector } from './MockupInspector';
+import {
+  MOCKUP_QUALITIES,
+  MockupInspector,
+  type MockupQualityId,
+} from './MockupInspector';
 import {
   getMockupDimensions,
   renderMockupFrame,
@@ -54,6 +58,7 @@ export function MockupTool() {
   const [media, setMedia] = useState<MockupMedia | null>(null);
   const [device, setDevice] = useState<DeviceFrameId>('macbook');
   const [aspect, setAspect] = useState<MockupAspectId>('16:9');
+  const [quality, setQuality] = useState<MockupQualityId>('standard-1080p');
   const [wallpaper, setWallpaper] = useState(STUDIO_WALLPAPERS[0]);
   const [browserUrl, setBrowserUrl] = useState('atelier.studio');
   const [deviceScalePct, setDeviceScalePct] = useState(92);
@@ -71,7 +76,10 @@ export function MockupTool() {
   const mediaRef = useRef(media);
   mediaRef.current = media;
 
+  const qualitySpec = MOCKUP_QUALITIES.find((q) => q.id === quality) ?? MOCKUP_QUALITIES[0];
   const { width: outW, height: outH } = getMockupDimensions(aspect);
+  const exportW = outW * qualitySpec.scale;
+  const exportH = outH * qualitySpec.scale;
 
   const renderRef = useRef({
     outW,
@@ -106,11 +114,11 @@ export function MockupTool() {
 
   useEffect(() => {
     setTelemetry({
-      resolution: `${outW}×${outH}`,
+      resolution: `${exportW}×${exportH}`,
       aspect: `${device.toUpperCase()} · ${aspect}`,
-      detail: motion === 'none' ? 'STATIC PNG' : `${motion.toUpperCase()} MP4`,
+      detail: motion === 'none' ? 'STATIC PNG' : `${qualitySpec.fps}FPS MP4`,
     });
-  }, [outW, outH, device, aspect, motion, setTelemetry]);
+  }, [exportW, exportH, device, aspect, motion, qualitySpec.fps, setTelemetry]);
 
   useEffect(() => {
     return () => {
@@ -140,7 +148,6 @@ export function MockupTool() {
         const img = new Image();
         img.onload = () => {
           setMedia({ kind: 'image', name: file.name, objectUrl: url, imageEl: img });
-          // Auto-select iPhone for tall portrait screenshots
           if (img.naturalHeight > img.naturalWidth * 1.4) {
             setDevice('iphone');
           }
@@ -162,7 +169,9 @@ export function MockupTool() {
           if (isPlayingRef.current) {
             void video.play().catch(() => {});
           }
-          const dur = Number.isFinite(video.duration) ? Math.min(15, Math.max(3, Math.round(video.duration))) : 6;
+          const dur = Number.isFinite(video.duration)
+            ? Math.min(15, Math.max(3, Math.round(video.duration)))
+            : 6;
           setDurationSec(dur);
           setMedia({
             kind: 'video',
@@ -240,15 +249,18 @@ export function MockupTool() {
 
   const handleExportPng = useCallback(async () => {
     const c = document.createElement('canvas');
-    c.width = outW;
-    c.height = outH;
+    c.width = exportW;
+    c.height = exportH;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     renderMockupFrame(ctx, {
       width: outW,
       height: outH,
-      scale: 1,
+      scale: qualitySpec.scale,
       device,
       wallpaper,
       media: mediaRef.current,
@@ -265,12 +277,16 @@ export function MockupTool() {
 
     const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
     if (blob) {
-      triggerBlobDownload(blob, `atelier-mockup-${device}-${aspect.replace(':', 'x')}.png`);
-      pushToast(`Saved ${outW}×${outH} PNG (${formatBytes(blob.size)})`, 'success');
+      const tag = qualitySpec.scale === 2 ? '4k' : '1080p';
+      triggerBlobDownload(blob, `atelier-mockup-${device}-${aspect.replace(':', 'x')}-${tag}.png`);
+      pushToast(`Saved ${exportW}×${exportH} PNG (${formatBytes(blob.size)})`, 'success');
     }
   }, [
     outW,
     outH,
+    exportW,
+    exportH,
+    qualitySpec.scale,
     device,
     aspect,
     wallpaper,
@@ -292,30 +308,36 @@ export function MockupTool() {
     setIsPlaying(false);
     videoEl?.pause();
 
-    startExport(`Exporting Animated ${device.toUpperCase()} Mockup`, 'Preparing MP4 encoder…', () => {
-      controller.abort();
-    });
+    startExport(
+      `Exporting ${qualitySpec.label} ${device.toUpperCase()} Mockup`,
+      'Preparing MP4 encoder…',
+      () => {
+        controller.abort();
+      },
+    );
 
     try {
       const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = outW;
-      exportCanvas.height = outH;
+      exportCanvas.width = exportW;
+      exportCanvas.height = exportH;
 
       const mp4Blob = await encodeCanvasAnimationToMp4({
         canvas: exportCanvas,
-        fps: 30,
+        fps: qualitySpec.fps,
         durationSec,
-        bitrate: 9_000_000,
+        bitrate: qualitySpec.bitrate,
         signal: controller.signal,
         onProgress: (pct, stage) => updateExport(pct, stage),
         renderFrame: async (ctx, timeSec) => {
           if (videoEl) {
             await seekVideo(videoEl, timeSec);
           }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           renderMockupFrame(ctx, {
             width: outW,
             height: outH,
-            scale: 1,
+            scale: qualitySpec.scale,
             device,
             wallpaper,
             media: mediaRef.current,
@@ -332,10 +354,11 @@ export function MockupTool() {
         },
       });
 
-      const filename = `atelier-mockup-${device}-${aspect.replace(':', 'x')}.mp4`;
+      const tag = qualitySpec.scale === 2 ? '4k' : `${qualitySpec.fps}fps`;
+      const filename = `atelier-mockup-${device}-${aspect.replace(':', 'x')}-${tag}.mp4`;
       triggerBlobDownload(mp4Blob, filename);
       completeExport(`Saved ${filename} (${formatBytes(mp4Blob.size)})`);
-      pushToast(`Exported animated mockup MP4 (${formatBytes(mp4Blob.size)})`, 'success');
+      pushToast(`Exported ${qualitySpec.label} mockup MP4 (${formatBytes(mp4Blob.size)})`, 'success');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         pushToast('Mockup export cancelled', 'warning');
@@ -354,6 +377,12 @@ export function MockupTool() {
   }, [
     outW,
     outH,
+    exportW,
+    exportH,
+    qualitySpec.label,
+    qualitySpec.fps,
+    qualitySpec.bitrate,
+    qualitySpec.scale,
     device,
     aspect,
     wallpaper,
@@ -444,6 +473,7 @@ export function MockupTool() {
           media={media}
           device={device}
           aspect={aspect}
+          quality={quality}
           wallpaper={wallpaper}
           browserUrl={browserUrl}
           deviceScalePct={deviceScalePct}
@@ -457,6 +487,7 @@ export function MockupTool() {
           onClearMedia={handleClearMedia}
           onDeviceChange={setDevice}
           onAspectChange={setAspect}
+          onQualityChange={setQuality}
           onWallpaperChange={setWallpaper}
           onBrowserUrlChange={setBrowserUrl}
           onDeviceScaleChange={setDeviceScalePct}

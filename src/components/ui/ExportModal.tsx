@@ -1,10 +1,25 @@
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, AlertCircle, Loader2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  Film,
+  Image as ImageIcon,
+  Loader2,
+  Share,
+  X,
+} from 'lucide-react';
+import type { ExportedMediaAsset } from '../../types/studio';
 import { useStudioStore } from '../../store/useStudioStore';
+import { canShareMediaFiles, isIOSDevice, shareMediaFiles } from '../../lib/media/iosShare';
+import { forceBlobDownload } from '../../lib/media/objectUrlRegistry';
+import { formatBytes } from '../../lib/utils';
 import { Button } from './Button';
 
 export function ExportModal() {
-  const { exportJob, closeExport } = useStudioStore();
+  const { exportJob, closeExport, pushToast } = useStudioStore();
+  const [sharingKey, setSharingKey] = useState<string | null>(null);
 
   const handleCancel = () => {
     if (exportJob.onCancel) {
@@ -12,6 +27,38 @@ export function ExportModal() {
     }
     closeExport();
   };
+
+  const canSaveToPhotos =
+    exportJob.isComplete &&
+    !exportJob.error &&
+    exportJob.assets.length > 0 &&
+    canShareMediaFiles(exportJob.assets);
+
+  const showIOSPhotosFlow = canSaveToPhotos && isIOSDevice();
+
+  const handleShareAssets = async (assets: ExportedMediaAsset[], key: string) => {
+    setSharingKey(key);
+    try {
+      const result = await shareMediaFiles(assets, exportJob.title || 'Atelier Export');
+      if (result === 'shared') {
+        pushToast('Opened Share Sheet — tap Save to add to Photos', 'success');
+      } else if (result === 'unsupported') {
+        pushToast('Batch share not supported for this mix — save each item below', 'warning');
+      }
+    } catch {
+      pushToast('Could not share all together — try saving individual items below', 'warning');
+    } finally {
+      setSharingKey(null);
+    }
+  };
+
+  const handleDirectDownload = () => {
+    if (!exportJob.primaryDownload) return;
+    forceBlobDownload(exportJob.primaryDownload.blob, exportJob.primaryDownload.filename);
+    pushToast(`Downloaded ${exportJob.primaryDownload.filename}`, 'success');
+  };
+
+  const isZipDownload = exportJob.primaryDownload?.filename.toLowerCase().endsWith('.zip');
 
   return (
     <AnimatePresence>
@@ -79,14 +126,96 @@ export function ExportModal() {
               </div>
             )}
 
-            <div className="mt-5 flex justify-end gap-2">
+            {showIOSPhotosFlow && (
+              <div className="mt-4 space-y-3">
+                <div className="rounded-xl border border-hairline bg-elevated/60 p-3">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-full justify-center gap-2"
+                    disabled={sharingKey !== null}
+                    onClick={() => handleShareAssets(exportJob.assets, 'all')}
+                  >
+                    <Share className="h-4 w-4" />
+                    {sharingKey === 'all'
+                      ? 'Opening Share Sheet...'
+                      : exportJob.assets.length === 1
+                        ? 'Save to Photos'
+                        : `Save All (${exportJob.assets.length}) to Photos`}
+                  </Button>
+                  <p className="mt-2 text-center font-mono text-[10px] text-ink-muted">
+                    Tap Save Image / Save Video in the iOS Share Sheet
+                  </p>
+                </div>
+
+                {exportJob.assets.length > 1 && (
+                  <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                    {exportJob.assets.map((asset, index) => {
+                      const isVideo = asset.mimeType.startsWith('video/');
+                      const itemKey = `${asset.filename}-${index}`;
+                      return (
+                        <div
+                          key={itemKey}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas/70 px-2.5 py-1.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            {isVideo ? (
+                              <Film className="h-3.5 w-3.5 shrink-0 text-accent" />
+                            ) : (
+                              <ImageIcon className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
+                            )}
+                            <span className="truncate font-mono text-[11px] text-ink">
+                              {asset.filename}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] text-ink-muted">
+                              {formatBytes(asset.size)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={sharingKey !== null}
+                            onClick={() => handleShareAssets([asset], itemKey)}
+                            className="shrink-0 cursor-pointer rounded-md border border-hairline bg-elevated px-2 py-1 font-mono text-[10px] font-medium text-ink hover:border-accent hover:text-accent disabled:opacity-50"
+                          >
+                            {sharingKey === itemKey ? '...' : 'Save'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
               {!exportJob.isComplete && !exportJob.error && (
                 <Button variant="secondary" size="sm" onClick={handleCancel}>
                   Cancel
                 </Button>
               )}
+
+              {exportJob.isComplete && !exportJob.error && exportJob.primaryDownload && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={handleDirectDownload}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {showIOSPhotosFlow
+                    ? isZipDownload
+                      ? 'Download ZIP'
+                      : 'Save to Files'
+                    : 'Download Again'}
+                </Button>
+              )}
+
               {(exportJob.isComplete || exportJob.error) && (
-                <Button variant="primary" size="sm" onClick={closeExport}>
+                <Button
+                  variant={showIOSPhotosFlow ? 'secondary' : 'primary'}
+                  size="sm"
+                  onClick={closeExport}
+                >
                   Done
                 </Button>
               )}

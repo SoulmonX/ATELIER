@@ -1,3 +1,5 @@
+import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
+
 export interface TimeSegment {
   start: number;
   end: number;
@@ -11,16 +13,85 @@ export interface SilenceAnalysisResult {
   savedSeconds: number;
 }
 
-export async function decodeMediaAudio(file: Blob): Promise<AudioBuffer> {
-  const arrayBuffer = await file.arrayBuffer();
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new AudioCtx();
+function mergeAudioBuffers(chunks: AudioBuffer[]): AudioBuffer {
+  const first = chunks[0];
+  const sampleRate = first.sampleRate;
+  const numberOfChannels = first.numberOfChannels;
+  const totalLength = chunks.reduce((sum, b) => sum + b.length, 0);
+
+  const merged = new AudioBuffer({
+    numberOfChannels,
+    length: Math.max(1, totalLength),
+    sampleRate,
+  });
+
+  for (let ch = 0; ch < numberOfChannels; ch++) {
+    const dst = merged.getChannelData(ch);
+    let offset = 0;
+    for (const chunk of chunks) {
+      const src = chunk.getChannelData(Math.min(ch, chunk.numberOfChannels - 1));
+      dst.set(src, offset);
+      offset += chunk.length;
+    }
+  }
+
+  return merged;
+}
+
+async function decodeWithMediabunny(file: Blob): Promise<AudioBuffer> {
+  const input = new Input({
+    formats: ALL_FORMATS,
+    source: new BlobSource(file),
+  });
+
   try {
-    return await ctx.decodeAudioData(arrayBuffer.slice(0));
+    const audioTrack = await input.getPrimaryAudioTrack();
+    if (!audioTrack) {
+      throw new Error('No audio track found in this file.');
+    }
+
+    const canDecode = await audioTrack.canDecode();
+    if (!canDecode) {
+      throw new Error(
+        'This browser cannot decode this audio codec directly. Try re-saving as M4A or MP3.',
+      );
+    }
+
+    const sink = new AudioBufferSink(audioTrack);
+    const chunks: AudioBuffer[] = [];
+
+    for await (const wrapped of sink.buffers()) {
+      if (wrapped.buffer && wrapped.buffer.length > 0) {
+        chunks.push(wrapped.buffer);
+      }
+    }
+
+    if (chunks.length === 0) {
+      throw new Error('Could not extract any audio samples from this file.');
+    }
+
+    return mergeAudioBuffers(chunks);
   } finally {
-    await ctx.close();
+    input.dispose();
+  }
+}
+
+export async function decodeMediaAudio(file: Blob): Promise<AudioBuffer> {
+  // Tier 1: Fast native Web Audio decode (MP3, WAV, M4A, desktop MP4)
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    try {
+      return await ctx.decodeAudioData(arrayBuffer.slice(0));
+    } finally {
+      await ctx.close();
+    }
+  } catch {
+    // Tier 2: Mediabunny demuxer fallback (iPhone .MOV videos, WhatsApp .OPUS / .OGG voice notes)
+    return decodeWithMediabunny(file);
   }
 }
 
@@ -130,9 +201,7 @@ export function computeAudioBandLevels(
       energy += Math.abs(channel[i]);
     }
     const avg = energy / Math.max(1, bEnd - bStart);
-    // Gentle perceptual curve for visually lively waveform bars
     const shaped = Math.pow(Math.min(1, avg * 3.8), 0.72);
-    // Taper slightly near outer edges for studio aesthetic
     const normPos = (b / Math.max(1, barCount - 1)) * 2 - 1;
     const envelope = 1 - 0.22 * normPos * normPos;
     levels[b] = Math.max(0.06, Math.min(1, shaped * envelope));

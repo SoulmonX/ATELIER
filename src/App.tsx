@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { useStudioStore } from './store/useStudioStore';
+import { StudioHome } from './components/layout/StudioHome';
 import { StudioShell } from './components/layout/StudioShell';
 import { CarouselTool } from './tools/carousel/CarouselTool';
 import { RecorderTool } from './tools/recorder/RecorderTool';
@@ -9,18 +12,28 @@ import { SilenceCutterTool } from './tools/silence-cutter/SilenceCutterTool';
 import { MockupTool } from './tools/mockup/MockupTool';
 
 export function App() {
-  const { activeTool } = useStudioStore();
+  const { view, activeTool, theme } = useStudioStore();
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
   return (
-    <StudioShell>
-      {activeTool === 'carousel' && <CarouselTool />}
-      {activeTool === 'recorder' && <RecorderTool />}
-      {activeTool === 'audiogram' && <AudiogramTool />}
-      {activeTool === 'magic-resize' && <MagicResizeTool />}
-      {activeTool === 'story-frames' && <StoryFramesTool />}
-      {activeTool === 'silence-cutter' && <SilenceCutterTool />}
-      {activeTool === 'mockup' && <MockupTool />}
-    </StudioShell>
+    <AnimatePresence mode="wait">
+      {view === 'home' ? (
+        <StudioHome key="studio-home" />
+      ) : (
+        <StudioShell key="studio-workspace">
+          {activeTool === 'carousel' && <CarouselTool />}
+          {activeTool === 'recorder' && <RecorderTool />}
+          {activeTool === 'audiogram' && <AudiogramTool />}
+          {activeTool === 'magic-resize' && <MagicResizeTool />}
+          {activeTool === 'story-frames' && <StoryFramesTool />}
+          {activeTool === 'silence-cutter' && <SilenceCutterTool />}
+          {activeTool === 'mockup' && <MockupTool />}
+        </StudioShell>
+      )}
+    </AnimatePresence>
   );
 }
 
