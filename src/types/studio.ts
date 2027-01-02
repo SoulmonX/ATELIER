@@ -5,7 +5,8 @@ export type ToolId =
   | 'magic-resize'
   | 'story-frames'
   | 'silence-cutter'
-  | 'mockup';
+  | 'mockup'
+  | 'lyric-captions';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -107,5 +108,13 @@ export const STUDIO_TOOLS: ToolDefinition[] = [
     tagline: 'iPhone, MacBook & macOS browser frames with 3D perspective tilt & motion',
     outputLabel: 'PNG / MP4',
     shortcut: '7',
+  },
+  {
+    id: 'lyric-captions',
+    shortName: 'Lyrics',
+    name: 'Trendy Lyric Subtitles',
+    tagline: 'Instagram calligraphy song lyrics & animated captions with Tap-to-Sync & AI',
+    outputLabel: 'MP4',
+    shortcut: '8',
   },
 ];

@@ -7,6 +7,7 @@ import {
   Film,
   Scissors,
   Laptop,
+  Feather,
   type LucideIcon,
 } from 'lucide-react';
 import { STUDIO_TOOLS, type ToolId } from '../../types/studio';
@@ -21,6 +22,7 @@ const TOOL_ICONS: Record<ToolId, LucideIcon> = {
   'story-frames': Film,
   'silence-cutter': Scissors,
   mockup: Laptop,
+  'lyric-captions': Feather,
 };
 
 export function StudioDock() {
@@ -29,9 +31,9 @@ export function StudioDock() {
   return (
     <nav
       aria-label="Studio Tools"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3"
     >
-      <div className="studio-glass pointer-events-auto flex items-center gap-1 rounded-2xl border border-hairline p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.32)]">
+      <div className="studio-glass pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-hairline p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.32)] sm:gap-1">
         {STUDIO_TOOLS.map((tool) => {
           const Icon = TOOL_ICONS[tool.id];
           const isActive = activeTool === tool.id;
@@ -43,7 +45,7 @@ export function StudioDock() {
               onClick={() => setActiveTool(tool.id)}
               title={`${tool.name} (${tool.shortcut})`}
               className={cn(
-                'relative flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors select-none',
+                'relative flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors select-none sm:px-3',
                 isActive ? 'text-white' : 'text-ink-secondary hover:text-ink',
               )}
             >

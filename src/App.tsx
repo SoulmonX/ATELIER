@@ -10,6 +10,7 @@ import { MagicResizeTool } from './tools/magic-resize/MagicResizeTool';
 import { StoryFramesTool } from './tools/story-frames/StoryFramesTool';
 import { SilenceCutterTool } from './tools/silence-cutter/SilenceCutterTool';
 import { MockupTool } from './tools/mockup/MockupTool';
+import { LyricCaptionsTool } from './tools/lyric-captions/LyricCaptionsTool';
 
 export function App() {
   const { view, activeTool, theme } = useStudioStore();
@@ -31,6 +32,7 @@ export function App() {
           {activeTool === 'story-frames' && <StoryFramesTool />}
           {activeTool === 'silence-cutter' && <SilenceCutterTool />}
           {activeTool === 'mockup' && <MockupTool />}
+          {activeTool === 'lyric-captions' && <LyricCaptionsTool />}
         </StudioShell>
       )}
     </AnimatePresence>
