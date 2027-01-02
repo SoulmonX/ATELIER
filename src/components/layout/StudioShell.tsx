@@ -62,7 +62,7 @@ export function StudioShell({ children }: StudioShellProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="flex h-full w-full min-w-0 flex-1 overflow-hidden"
+            className="flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden md:flex-row"
           >
             {children}
           </motion.div>

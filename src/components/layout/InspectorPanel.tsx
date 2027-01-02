@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 
 interface InspectorPanelProps {
@@ -27,42 +27,56 @@ function useIsMobileViewport(): boolean {
 export function InspectorPanel({ title, children }: InspectorPanelProps) {
   const { inspectorOpen, setInspectorOpen } = useStudioStore();
   const isMobile = useIsMobileViewport();
+  const [expanded, setExpanded] = useState(false);
+
+  // Reset back to live-preview split height whenever the sheet closes
+  useEffect(() => {
+    if (!inspectorOpen) {
+      setExpanded(false);
+    }
+  }, [inspectorOpen]);
 
   if (isMobile) {
     return (
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {inspectorOpen && (
-          <>
-            {/* Dimmed backdrop — tap outside to close */}
-            <motion.div
-              key="inspector-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={() => setInspectorOpen(false)}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
-            />
-
-            {/* Slide-up iOS-style bottom sheet */}
-            <motion.aside
-              key="inspector-sheet"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 420, damping: 38 }}
-              className="fixed inset-x-0 bottom-0 z-50 flex max-h-[75dvh] flex-col overflow-hidden rounded-t-3xl border-t border-hairline bg-surface shadow-2xl"
+          <motion.aside
+            key="inspector-mobile-split"
+            initial={{ height: 0, opacity: 0.6 }}
+            animate={{ height: expanded ? '72dvh' : '42dvh', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+            className="relative z-40 flex w-full shrink-0 flex-col overflow-hidden rounded-t-3xl border-t border-hairline-strong bg-surface shadow-[0_-12px_36px_rgba(0,0,0,0.45)]"
+          >
+            {/* Tap handle pill to toggle 42% live-preview split vs 72% tall mode */}
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="flex w-full shrink-0 cursor-pointer justify-center pt-2.5 pb-1"
+              aria-label={expanded ? 'Compact inspector' : 'Expand inspector'}
             >
-              {/* Handle pill */}
-              <div className="flex justify-center pt-2.5 pb-1">
-                <div className="h-1 w-10 rounded-full bg-hairline-strong" />
-              </div>
+              <div className="h-1 w-10 rounded-full bg-hairline-strong" />
+            </button>
 
-              {/* Sheet header */}
-              <div className="flex h-10 shrink-0 items-center justify-between border-b border-hairline px-4">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
-                  {title}
-                </span>
+            {/* Sheet header */}
+            <div className="flex h-9 shrink-0 items-center justify-between border-b border-hairline px-4">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-secondary">
+                {title}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setExpanded((prev) => !prev)}
+                  className="cursor-pointer rounded-md p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
+                  aria-label={expanded ? 'Show more preview' : 'Expand controls'}
+                  title={expanded ? 'Show more preview' : 'Expand controls'}
+                >
+                  {expanded ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronUp className="h-4 w-4" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => setInspectorOpen(false)}
@@ -72,16 +86,16 @@ export function InspectorPanel({ title, children }: InspectorPanelProps) {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            </div>
 
-              {/* Scrollable controls */}
-              <div
-                className="flex-1 space-y-5 overflow-y-auto px-4 pt-4"
-                style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
-              >
-                {children}
-              </div>
-            </motion.aside>
-          </>
+            {/* Scrollable controls */}
+            <div
+              className="flex-1 space-y-5 overflow-y-auto px-4 pt-3.5"
+              style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
+            >
+              {children}
+            </div>
+          </motion.aside>
         )}
       </AnimatePresence>
     );
