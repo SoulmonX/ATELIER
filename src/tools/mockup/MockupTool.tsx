@@ -3,6 +3,7 @@ import { Camera, Film, Pause, Play, RotateCcw } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
 import { Button } from '../../components/ui/Button';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import { STUDIO_WALLPAPERS } from '../../lib/canvas/wallpapers';
 import { encodeCanvasAnimationToMp4 } from '../../lib/media/mp4Encoder';
 import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUrlRegistry';
@@ -59,6 +60,7 @@ export function MockupTool() {
   const [device, setDevice] = useState<DeviceFrameId>('macbook');
   const [aspect, setAspect] = useState<MockupAspectId>('16:9');
   const [quality, setQuality] = useState<MockupQualityId>('standard-1080p');
+  const [showExportModal, setShowExportModal] = useState(false);
   const [wallpaper, setWallpaper] = useState(STUDIO_WALLPAPERS[0]);
   const [browserUrl, setBrowserUrl] = useState('atelier.studio');
   const [deviceScalePct, setDeviceScalePct] = useState(92);
@@ -80,6 +82,7 @@ export function MockupTool() {
   const { width: outW, height: outH } = getMockupDimensions(aspect);
   const exportW = outW * qualitySpec.scale;
   const exportH = outH * qualitySpec.scale;
+  const isVideoExport = motion !== 'none' || media?.kind === 'video';
 
   const renderRef = useRef({
     outW,
@@ -402,19 +405,12 @@ export function MockupTool() {
   ]);
 
   useEffect(() => {
-    const isVideoExport = motion !== 'none' || media?.kind === 'video';
     registerExportAction({
       label: isVideoExport ? 'Export MP4' : 'Export PNG',
       disabled: false,
-      action: () => {
-        if (isVideoExport) {
-          void handleExportMp4();
-        } else {
-          void handleExportPng();
-        }
-      },
+      action: () => setShowExportModal(true),
     });
-  }, [motion, media?.kind, registerExportAction, handleExportMp4, handleExportPng]);
+  }, [isVideoExport, registerExportAction]);
 
   return (
     <>
@@ -460,7 +456,7 @@ export function MockupTool() {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => void handleExportMp4()}
+            onClick={() => setShowExportModal(true)}
             icon={<Film className="h-3.5 w-3.5" />}
           >
             MP4
@@ -473,7 +469,6 @@ export function MockupTool() {
           media={media}
           device={device}
           aspect={aspect}
-          quality={quality}
           wallpaper={wallpaper}
           browserUrl={browserUrl}
           deviceScalePct={deviceScalePct}
@@ -487,7 +482,6 @@ export function MockupTool() {
           onClearMedia={handleClearMedia}
           onDeviceChange={setDevice}
           onAspectChange={setAspect}
-          onQualityChange={setQuality}
           onWallpaperChange={setWallpaper}
           onBrowserUrlChange={setBrowserUrl}
           onDeviceScaleChange={setDeviceScalePct}
@@ -499,6 +493,38 @@ export function MockupTool() {
           onDurationChange={setDurationSec}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={showExportModal}
+        title="Export Device Mockup"
+        subtitle={`${exportW}×${exportH} · ${device.toUpperCase()} (${aspect})`}
+        sectionLabel="Export Quality"
+        options={MOCKUP_QUALITIES.map((q) => ({
+          id: q.id,
+          label: q.label,
+          spec: q.spec,
+        }))}
+        selectedId={quality}
+        onSelect={(id) => setQuality(id as MockupQualityId)}
+        primaryLabel={
+          isVideoExport
+            ? `Export MP4 (${qualitySpec.label})`
+            : `Export PNG (${qualitySpec.label})`
+        }
+        onConfirm={() => {
+          if (isVideoExport) {
+            void handleExportMp4();
+          } else {
+            void handleExportPng();
+          }
+        }}
+        secondaryActions={[
+          isVideoExport
+            ? { label: 'Save Still PNG', onClick: () => void handleExportPng() }
+            : { label: 'Export Animated MP4', onClick: () => void handleExportMp4() },
+        ]}
+        onClose={() => setShowExportModal(false)}
+      />
     </>
   );
 }

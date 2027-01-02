@@ -3,6 +3,7 @@ import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
 import { Button } from '../../components/ui/Button';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import { STUDIO_WALLPAPERS } from '../../lib/canvas/wallpapers';
 import {
   computeAudioBandLevels,
@@ -12,7 +13,11 @@ import {
 import { encodeCanvasAnimationToMp4 } from '../../lib/media/mp4Encoder';
 import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUrlRegistry';
 import { formatBytes, formatDuration } from '../../lib/utils';
-import { AudiogramInspector } from './AudiogramInspector';
+import {
+  AUDIOGRAM_QUALITIES,
+  AudiogramInspector,
+  type AudiogramQualityId,
+} from './AudiogramInspector';
 import {
   buildBlurredCoverCache,
   renderAudiogramFrame,
@@ -22,7 +27,7 @@ import {
 const URL_SCOPE = 'tool-audiogram';
 const OUT_WIDTH = 1080;
 const OUT_HEIGHT = 1920;
-const PREVIEW_SCALE = 0.5; // 540x960 preview for locked 60fps
+const PREVIEW_SCALE = 0.5;
 
 export function AudiogramTool() {
   const {
@@ -51,6 +56,8 @@ export function AudiogramTool() {
   const [sensitivity, setSensitivity] = useState(1.2);
   const [wallpaper, setWallpaper] = useState(STUDIO_WALLPAPERS[0]);
   const [ambientCoverBlur, setAmbientCoverBlur] = useState(true);
+  const [qualityId, setQualityId] = useState<AudiogramQualityId>('1080p30');
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [uiPlayheadSec, setUiPlayheadSec] = useState(0);
@@ -63,6 +70,11 @@ export function AudiogramTool() {
   const playheadSecRef = useRef(0);
   const isPlayingRef = useRef(false);
 
+  const qualitySpec =
+    AUDIOGRAM_QUALITIES.find((q) => q.id === qualityId) ?? AUDIOGRAM_QUALITIES[0];
+  const exportWidth = OUT_WIDTH * qualitySpec.scale;
+  const exportHeight = OUT_HEIGHT * qualitySpec.scale;
+
   const blurredCoverCanvas = useMemo(
     () => (coverImage ? buildBlurredCoverCache(coverImage) : null),
     [coverImage],
@@ -72,7 +84,6 @@ export function AudiogramTool() {
     ? Math.max(1, Math.min(clipDuration, audioBuffer.duration - trimStart))
     : 15;
 
-  // Keep latest render params in a ref so the 60fps loop never restarts or re-renders React
   const renderParamsRef = useRef({
     audioBuffer,
     trimStart,
@@ -109,11 +120,11 @@ export function AudiogramTool() {
 
   useEffect(() => {
     setTelemetry({
-      resolution: `${OUT_WIDTH}×${OUT_HEIGHT}`,
+      resolution: `${exportWidth}×${exportHeight}`,
       aspect: '9:16 REELS / TIKTOK',
       detail: audioBuffer ? `${effectiveDuration.toFixed(1)}s CLIP` : 'NO AUDIO',
     });
-  }, [audioBuffer, effectiveDuration, setTelemetry]);
+  }, [exportWidth, exportHeight, audioBuffer, effectiveDuration, setTelemetry]);
 
   const stopPlayback = useCallback(() => {
     if (isPlayingRef.current && audioCtxRef.current) {
@@ -250,7 +261,6 @@ export function AudiogramTool() {
     [pushToast],
   );
 
-  // Single persistent 60fps canvas loop — ZERO React state updates per frame
   useEffect(() => {
     let rafId = 0;
     let lastUiSyncMs = 0;
@@ -272,14 +282,12 @@ export function AudiogramTool() {
         );
         playheadSecRef.current = currentTime;
 
-        // Throttle scrubber UI update to ~10Hz so React never causes frame drops
         if (nowMs - lastUiSyncMs > 100) {
           lastUiSyncMs = nowMs;
           setUiPlayheadSec(currentTime);
         }
       }
 
-      // Identical waveform math to MP4 export (1:1 WYSIWYG)
       let levels: number[];
       if (p.audioBuffer) {
         levels = computeAudioBandLevels(p.audioBuffer, p.trimStart + currentTime, p.barCount);
@@ -324,7 +332,7 @@ export function AudiogramTool() {
 
     stopPlayback();
     const controller = new AbortController();
-    startExport('Exporting 1080×1920 Audiogram', 'Slicing audio segment…', () => {
+    startExport(`Exporting ${qualitySpec.label} Audiogram`, 'Slicing audio segment…', () => {
       controller.abort();
     });
 
@@ -336,14 +344,14 @@ export function AudiogramTool() {
       );
 
       const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = OUT_WIDTH;
-      exportCanvas.height = OUT_HEIGHT;
+      exportCanvas.width = exportWidth;
+      exportCanvas.height = exportHeight;
 
       const mp4Blob = await encodeCanvasAnimationToMp4({
         canvas: exportCanvas,
-        fps: 30,
+        fps: qualitySpec.fps,
         durationSec: effectiveDuration,
-        bitrate: 8_000_000,
+        bitrate: qualitySpec.bitrate,
         audioBuffer: trimmedAudio,
         signal: controller.signal,
         onProgress: (pct, stage) => updateExport(pct, stage),
@@ -352,7 +360,7 @@ export function AudiogramTool() {
           renderAudiogramFrame(ctx, {
             width: OUT_WIDTH,
             height: OUT_HEIGHT,
-            scale: 1,
+            scale: qualitySpec.scale,
             wallpaper,
             ambientCoverBlur,
             blurredCoverCanvas,
@@ -370,10 +378,10 @@ export function AudiogramTool() {
         },
       });
 
-      const filename = `atelier-audiogram-1080x1920.mp4`;
+      const filename = `atelier-audiogram-${exportWidth}x${exportHeight}.mp4`;
       triggerBlobDownload(mp4Blob, filename);
       completeExport(`Saved ${filename} (${formatBytes(mp4Blob.size)})`);
-      pushToast(`Exported 1080×1920 Audiogram (${formatBytes(mp4Blob.size)})`, 'success');
+      pushToast(`Exported ${exportWidth}×${exportHeight} Audiogram (${formatBytes(mp4Blob.size)})`, 'success');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         pushToast('Audiogram export cancelled', 'warning');
@@ -398,6 +406,9 @@ export function AudiogramTool() {
     waveformStyle,
     accentColor,
     sensitivity,
+    qualitySpec,
+    exportWidth,
+    exportHeight,
     stopPlayback,
     startExport,
     updateExport,
@@ -410,25 +421,23 @@ export function AudiogramTool() {
     registerExportAction({
       label: 'Export MP4',
       disabled: !audioBuffer,
-      action: () => {
-        void handleExportMp4();
-      },
+      action: () => setExportDialogOpen(true),
     });
-  }, [audioBuffer, registerExportAction, handleExportMp4]);
+  }, [audioBuffer, registerExportAction]);
 
   return (
     <>
-      <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-5 pb-24">
-        {/* Vertical 9:16 Live Preview Canvas (540x960 internal buffer for locked 60fps) */}
-        <canvas
-          ref={canvasRef}
-          width={Math.round(OUT_WIDTH * PREVIEW_SCALE)}
-          height={Math.round(OUT_HEIGHT * PREVIEW_SCALE)}
-          className="max-h-[68vh] w-auto rounded-2xl border border-hairline-strong shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
-        />
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-4 pb-20 sm:p-5 sm:pb-24">
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <canvas
+            ref={canvasRef}
+            width={Math.round(OUT_WIDTH * PREVIEW_SCALE)}
+            height={Math.round(OUT_HEIGHT * PREVIEW_SCALE)}
+            className="max-h-full max-w-full rounded-2xl border border-hairline-strong shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+          />
+        </div>
 
-        {/* Compact Transport Controls */}
-        <div className="studio-glass mt-4 flex w-full max-w-md items-center gap-3 rounded-xl border border-hairline px-3.5 py-2">
+        <div className="studio-glass mt-3 flex w-full max-w-md shrink-0 items-center gap-3 rounded-xl border border-hairline px-3.5 py-2">
           <Button
             variant="primary"
             size="sm"
@@ -535,6 +544,23 @@ export function AudiogramTool() {
           onAmbientCoverBlurChange={setAmbientCoverBlur}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={exportDialogOpen}
+        title="Export Audiogram MP4"
+        subtitle={`${exportWidth}×${exportHeight} · ${effectiveDuration.toFixed(1)}s clip`}
+        sectionLabel="Export Quality"
+        options={AUDIOGRAM_QUALITIES.map((q) => ({
+          id: q.id,
+          label: q.label,
+          spec: q.spec,
+        }))}
+        selectedId={qualityId}
+        onSelect={(id) => setQualityId(id as AudiogramQualityId)}
+        primaryLabel={`Export ${qualitySpec.label}`}
+        onConfirm={() => void handleExportMp4()}
+        onClose={() => setExportDialogOpen(false)}
+      />
     </>
   );
 }

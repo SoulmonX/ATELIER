@@ -49,7 +49,6 @@ interface MockupInspectorProps {
   media: MockupMedia | null;
   device: DeviceFrameId;
   aspect: MockupAspectId;
-  quality: MockupQualityId;
   wallpaper: WallpaperPreset;
   browserUrl: string;
   deviceScalePct: number;
@@ -63,7 +62,6 @@ interface MockupInspectorProps {
   onClearMedia: () => void;
   onDeviceChange: (d: DeviceFrameId) => void;
   onAspectChange: (a: MockupAspectId) => void;
-  onQualityChange: (q: MockupQualityId) => void;
   onWallpaperChange: (wp: WallpaperPreset) => void;
   onBrowserUrlChange: (url: string) => void;
   onDeviceScaleChange: (v: number) => void;
@@ -86,7 +84,6 @@ export function MockupInspector({
   media,
   device,
   aspect,
-  quality,
   wallpaper,
   browserUrl,
   deviceScalePct,
@@ -100,7 +97,6 @@ export function MockupInspector({
   onClearMedia,
   onDeviceChange,
   onAspectChange,
-  onQualityChange,
   onWallpaperChange,
   onBrowserUrlChange,
   onDeviceScaleChange,
@@ -208,39 +204,6 @@ export function MockupInspector({
               </button>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Export Quality */}
-      <section className="space-y-2 border-t border-hairline pt-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-          Export Quality
-        </p>
-
-        <div className="space-y-1.5">
-          {MOCKUP_QUALITIES.map((q) => {
-            const active = quality === q.id;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => onQualityChange(q.id)}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                  active
-                    ? 'border-accent bg-accent/15'
-                    : 'border-hairline bg-canvas hover:border-hairline-strong'
-                }`}
-              >
-                <div>
-                  <p className={`text-xs font-medium ${active ? 'text-accent' : 'text-ink'}`}>
-                    {q.label}
-                  </p>
-                  <p className="font-mono text-[10px] text-ink-muted">{q.spec}</p>
-                </div>
-                {active && <span className="h-2 w-2 rounded-full bg-accent" />}
-              </button>
-            );
-          })}
         </div>
       </section>
 

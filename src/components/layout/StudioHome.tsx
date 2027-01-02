@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Compass, Moon, Sun } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { AtelierLogo } from '../ui/AtelierLogo';
 import { Button } from '../ui/Button';
+import { StudioTourModal } from '../ui/StudioTourModal';
 
 export function StudioHome() {
   const { activeTool, theme, toggleTheme, openTool } = useStudioStore();
+  const [tourOpen, setTourOpen] = useState(false);
 
   return (
     <motion.div
@@ -73,7 +76,25 @@ export function StudioHome() {
           Open Studio
           <ArrowRight className="h-4 w-4" />
         </Button>
+
+        <button
+          type="button"
+          onClick={() => setTourOpen(true)}
+          className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] uppercase text-ink-secondary transition-colors hover:text-ink"
+        >
+          <Compass className="h-3.5 w-3.5 text-accent" />
+          Quick Tour
+        </button>
       </motion.main>
+
+      <StudioTourModal
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onStartStudio={(toolId) => {
+          setTourOpen(false);
+          openTool(toolId ?? activeTool);
+        }}
+      />
     </motion.div>
   );
 }

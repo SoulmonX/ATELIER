@@ -1,7 +1,6 @@
-import { FileCode2, Film, Music, Scissors, Trash2 } from 'lucide-react';
+import { Film, Music, Trash2 } from 'lucide-react';
 import { Dropzone } from '../../components/ui/Dropzone';
 import { Slider } from '../../components/ui/Slider';
-import { Button } from '../../components/ui/Button';
 import { formatDuration } from '../../lib/utils';
 import type { SilenceAnalysisResult } from '../../lib/media/audioEngine';
 
@@ -22,8 +21,6 @@ interface SilenceCutterInspectorProps {
   onMinSilenceMsChange: (v: number) => void;
   onPaddingMsChange: (v: number) => void;
   onAutoSkipPreviewChange: (v: boolean) => void;
-  onExportPrimary: () => void;
-  onExportXml: () => void;
 }
 
 export function SilenceCutterInspector({
@@ -40,8 +37,6 @@ export function SilenceCutterInspector({
   onMinSilenceMsChange,
   onPaddingMsChange,
   onAutoSkipPreviewChange,
-  onExportPrimary,
-  onExportXml,
 }: SilenceCutterInspectorProps) {
   const savedPct =
     analysis && analysis.originalDuration > 0
@@ -161,33 +156,6 @@ export function SilenceCutterInspector({
           </div>
         </section>
       )}
-
-      {/* Export Actions */}
-      <section className="space-y-2 border-t border-hairline pt-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-          Export Options
-        </p>
-
-        <Button
-          variant="primary"
-          className="w-full"
-          disabled={!analysis}
-          onClick={onExportPrimary}
-          icon={<Scissors className="h-3.5 w-3.5" />}
-        >
-          {isAudioOnly ? 'Export Trimmed WAV' : 'Export Trimmed MP4'}
-        </Button>
-
-        <Button
-          variant="secondary"
-          className="w-full"
-          disabled={!analysis}
-          onClick={onExportXml}
-          icon={<FileCode2 className="h-3.5 w-3.5" />}
-        >
-          Export Premiere / DaVinci XML
-        </Button>
-      </section>
     </>
   );
 }

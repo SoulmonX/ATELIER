@@ -18,6 +18,7 @@ import {
 import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
 import { Button } from '../../components/ui/Button';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import { STUDIO_WALLPAPERS, drawWallpaper, type WallpaperPreset } from '../../lib/canvas/wallpapers';
 import { drawRoundedRectPath } from '../../lib/canvas/drawRoundedMedia';
 import { encodeCanvasAnimationToMp4 } from '../../lib/media/mp4Encoder';
@@ -256,6 +257,7 @@ export function RecorderTool() {
 
   const [aspect, setAspect] = useState<RecorderAspect>('16:9');
   const [quality, setQuality] = useState<RecorderQuality>('1080p30');
+  const [showExportModal, setShowExportModal] = useState(false);
   const [wallpaper, setWallpaper] = useState(STUDIO_WALLPAPERS[0]);
   const [paddingPct, setPaddingPct] = useState(10);
   const [cornerRadius, setCornerRadius] = useState(20);
@@ -712,9 +714,9 @@ export function RecorderTool() {
     registerExportAction({
       label: 'Export MP4',
       disabled: !sourceClip || isRecording,
-      action: sourceClip && !isRecording ? () => void handleExportMp4() : null,
+      action: sourceClip && !isRecording ? () => setShowExportModal(true) : null,
     });
-  }, [sourceClip, isRecording, handleExportMp4, registerExportAction]);
+  }, [sourceClip, isRecording, registerExportAction]);
 
   return (
     <>
@@ -847,7 +849,7 @@ export function RecorderTool() {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => void handleExportMp4()}
+                  onClick={() => setShowExportModal(true)}
                   className="hidden shrink-0 sm:inline-flex"
                   icon={<Download className="h-3.5 w-3.5" />}
                 >
@@ -895,7 +897,6 @@ export function RecorderTool() {
           isRecording={isRecording}
           hasClip={Boolean(sourceClip)}
           aspect={aspect}
-          quality={quality}
           wallpaper={wallpaper}
           paddingPct={paddingPct}
           cornerRadius={cornerRadius}
@@ -924,7 +925,6 @@ export function RecorderTool() {
             setSelectedKeyframeId(null);
           }}
           onAspectChange={setAspect}
-          onQualityChange={setQuality}
           onWallpaperChange={setWallpaper}
           onPaddingChange={setPaddingPct}
           onCornerRadiusChange={setCornerRadius}
@@ -936,6 +936,23 @@ export function RecorderTool() {
           onShowClickRippleChange={setShowClickRipple}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={showExportModal}
+        title="Export Screen Recording"
+        subtitle={`${exportWidth}×${exportHeight} · ${aspect} · ${formatDuration(sourceClip?.durationSec ?? 0)}`}
+        sectionLabel="Export Quality"
+        options={RECORDER_QUALITIES.map((q) => ({
+          id: q.id,
+          label: q.label,
+          spec: q.spec,
+        }))}
+        selectedId={quality}
+        onSelect={(id) => setQuality(id as RecorderQuality)}
+        primaryLabel={`Export MP4 (${qualitySpec.label})`}
+        onConfirm={() => void handleExportMp4()}
+        onClose={() => setShowExportModal(false)}
+      />
     </>
   );
 }

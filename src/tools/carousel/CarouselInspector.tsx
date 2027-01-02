@@ -17,18 +17,15 @@ import {
   type CarouselLibraryItem,
   type LibraryCategory,
 } from './carouselLibrary';
-import {
-  CAROUSEL_QUALITY_PRESETS,
-  type CarouselAspect,
-  type CarouselFontFamily,
-  type CarouselLayer,
-  type CarouselQualityId,
+import type {
+  CarouselAspect,
+  CarouselFontFamily,
+  CarouselLayer,
 } from './types';
 
 interface CarouselInspectorProps {
   slideCount: number;
   aspect: CarouselAspect;
-  qualityId: CarouselQualityId;
   bgColor: string;
   wallpaper: WallpaperPreset | null;
   maxVideoDurationSec: number;
@@ -36,7 +33,6 @@ interface CarouselInspectorProps {
   selectedLayer: CarouselLayer | null;
   onSlideCountChange: (count: number) => void;
   onAspectChange: (aspect: CarouselAspect) => void;
-  onQualityChange: (id: CarouselQualityId) => void;
   onBgColorChange: (hex: string) => void;
   onWallpaperChange: (preset: WallpaperPreset | null) => void;
   onMaxVideoDurationChange: (sec: number) => void;
@@ -63,7 +59,6 @@ const LIBRARY_TABS: Array<{ id: LibraryCategory; label: string }> = [
 export function CarouselInspector({
   slideCount,
   aspect,
-  qualityId,
   bgColor,
   wallpaper,
   maxVideoDurationSec,
@@ -71,7 +66,6 @@ export function CarouselInspector({
   selectedLayer,
   onSlideCountChange,
   onAspectChange,
-  onQualityChange,
   onBgColorChange,
   onWallpaperChange,
   onMaxVideoDurationChange,
@@ -157,10 +151,10 @@ export function CarouselInspector({
         </div>
       </section>
 
-      {/* Canvas Geometry & Export Quality */}
+      {/* Canvas Geometry */}
       <section className="space-y-3 border-t border-hairline pt-4">
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-          Carousel Layout &amp; Quality
+          Carousel Layout
         </p>
 
         <Slider
@@ -189,35 +183,6 @@ export function CarouselInspector({
                 {ratio} · {ratio === '4:5' ? 'Portrait' : 'Square'}
               </button>
             ))}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <span className="text-[11px] font-medium text-ink-secondary">Export Quality</span>
-          <div className="space-y-1.5">
-            {CAROUSEL_QUALITY_PRESETS.map((preset) => {
-              const active = qualityId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onQualityChange(preset.id)}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                    active
-                      ? 'border-accent bg-accent/15 text-ink'
-                      : 'border-hairline bg-canvas text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  <div>
-                    <p className={`text-xs font-medium ${active ? 'text-accent' : 'text-ink'}`}>
-                      {preset.label}
-                    </p>
-                    <p className="font-mono text-[10px] text-ink-muted">{preset.spec}</p>
-                  </div>
-                  {active && <span className="h-2 w-2 rounded-full bg-accent" />}
-                </button>
-              );
-            })}
           </div>
         </div>
 

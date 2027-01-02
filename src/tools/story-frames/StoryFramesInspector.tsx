@@ -11,6 +11,21 @@ import {
   type StoryTemplateId,
 } from './frameTemplates';
 
+export type StoryQualityId = '1080p30' | '1080p60' | '4k30';
+
+export const STORY_QUALITIES: Array<{
+  id: StoryQualityId;
+  label: string;
+  spec: string;
+  fps: number;
+  bitrate: number;
+  scale: 1 | 2;
+}> = [
+  { id: '1080p30', label: '1080p Standard', spec: '30fps · 10 Mbps · Fast', fps: 30, bitrate: 10_000_000, scale: 1 },
+  { id: '1080p60', label: '1080p · 60fps', spec: '60fps · 16 Mbps · Silky', fps: 60, bitrate: 16_000_000, scale: 1 },
+  { id: '4k30', label: '4K UHD Max (2×)', spec: '30fps · 30 Mbps · Retina PNG & MP4', fps: 30, bitrate: 30_000_000, scale: 2 },
+];
+
 interface StoryFramesInspectorProps {
   templateId: StoryTemplateId;
   paletteId: StoryPaletteId;

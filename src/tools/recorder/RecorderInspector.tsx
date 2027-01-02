@@ -26,7 +26,6 @@ interface RecorderInspectorProps {
   isRecording: boolean;
   hasClip: boolean;
   aspect: RecorderAspect;
-  quality: RecorderQuality;
   wallpaper: WallpaperPreset;
   paddingPct: number;
   cornerRadius: number;
@@ -46,7 +45,6 @@ interface RecorderInspectorProps {
   onDeleteKeyframe: (id: string) => void;
   onClearKeyframes: () => void;
   onAspectChange: (aspect: RecorderAspect) => void;
-  onQualityChange: (quality: RecorderQuality) => void;
   onWallpaperChange: (wp: WallpaperPreset) => void;
   onPaddingChange: (v: number) => void;
   onCornerRadiusChange: (v: number) => void;
@@ -63,7 +61,6 @@ export function RecorderInspector({
   isRecording,
   hasClip,
   aspect,
-  quality,
   wallpaper,
   paddingPct,
   cornerRadius,
@@ -83,7 +80,6 @@ export function RecorderInspector({
   onDeleteKeyframe,
   onClearKeyframes,
   onAspectChange,
-  onQualityChange,
   onWallpaperChange,
   onPaddingChange,
   onCornerRadiusChange,
@@ -292,36 +288,6 @@ export function RecorderInspector({
                 {ratio}
               </button>
             ))}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <span className="text-[11px] font-medium text-ink-secondary">Export Quality</span>
-          <div className="space-y-1.5">
-            {RECORDER_QUALITIES.map((q) => {
-              const active = quality === q.id;
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  disabled={isRecording}
-                  onClick={() => onQualityChange(q.id)}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 py-2 text-left transition-colors disabled:opacity-45 ${
-                    active
-                      ? 'border-accent bg-accent/15'
-                      : 'border-hairline bg-canvas hover:border-hairline-strong'
-                  }`}
-                >
-                  <div>
-                    <p className={`text-xs font-medium ${active ? 'text-accent' : 'text-ink'}`}>
-                      {q.label}
-                    </p>
-                    <p className="font-mono text-[10px] text-ink-muted">{q.spec}</p>
-                  </div>
-                  {active && <span className="h-2 w-2 rounded-full bg-accent" />}
-                </button>
-              );
-            })}
           </div>
         </div>
       </section>

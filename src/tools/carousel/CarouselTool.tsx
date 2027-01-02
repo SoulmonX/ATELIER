@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUrlRegistry';
 import { STUDIO_WALLPAPERS, type WallpaperPreset } from '../../lib/canvas/wallpapers';
 import { formatBytes } from '../../lib/utils';
@@ -34,6 +35,7 @@ export function CarouselTool() {
   const [slideCount, setSlideCount] = useState(4);
   const [aspect, setAspect] = useState<CarouselAspect>('4:5');
   const [qualityId, setQualityId] = useState<CarouselQualityId>('1080p-social');
+  const [showExportModal, setShowExportModal] = useState(false);
   const [bgColor, setBgColor] = useState('#0F0F12');
   const [wallpaper, setWallpaper] = useState<WallpaperPreset | null>(STUDIO_WALLPAPERS[0]);
   const [maxVideoDurationSec, setMaxVideoDurationSec] = useState(6);
@@ -48,6 +50,10 @@ export function CarouselTool() {
   const qualityPreset =
     CAROUSEL_QUALITY_PRESETS.find((q) => q.id === qualityId) ?? CAROUSEL_QUALITY_PRESETS[0];
 
+  const videoSlideFlags = getVideoSlideFlags(layers, slideCount);
+  const mp4Count = videoSlideFlags.filter(Boolean).length;
+  const jpgCount = slideCount - mp4Count;
+
   useEffect(() => {
     return () => {
       layersRef.current.forEach((l) => {
@@ -61,9 +67,6 @@ export function CarouselTool() {
   }, []);
 
   useEffect(() => {
-    const flags = getVideoSlideFlags(layers, slideCount);
-    const mp4Count = flags.filter(Boolean).length;
-    const jpgCount = slideCount - mp4Count;
     const outW = SLIDE_WIDTH * qualityPreset.scale;
     const outH = getSlideHeight(aspect) * qualityPreset.scale;
     setTelemetry({
@@ -71,7 +74,7 @@ export function CarouselTool() {
       aspect: `${slideCount} SLIDES (${aspect})`,
       detail: `${jpgCount} JPG · ${mp4Count} MP4`,
     });
-  }, [slideCount, aspect, qualityPreset, layers, setTelemetry]);
+  }, [slideCount, aspect, qualityPreset, jpgCount, mp4Count, setTelemetry]);
 
   const handleDeleteLayer = useCallback((id: string) => {
     setLayers((prev) => {
@@ -374,11 +377,9 @@ export function CarouselTool() {
     registerExportAction({
       label: 'Export ZIP',
       disabled: false,
-      action: () => {
-        void handleExportZip();
-      },
+      action: () => setShowExportModal(true),
     });
-  }, [registerExportAction, handleExportZip]);
+  }, [registerExportAction]);
 
   const selectedLayer = layers.find((l) => l.id === selectedId) ?? null;
 
@@ -406,7 +407,6 @@ export function CarouselTool() {
         <CarouselInspector
           slideCount={slideCount}
           aspect={aspect}
-          qualityId={qualityId}
           bgColor={bgColor}
           wallpaper={wallpaper}
           maxVideoDurationSec={maxVideoDurationSec}
@@ -414,7 +414,6 @@ export function CarouselTool() {
           selectedLayer={selectedLayer}
           onSlideCountChange={setSlideCount}
           onAspectChange={setAspect}
-          onQualityChange={setQualityId}
           onBgColorChange={setBgColor}
           onWallpaperChange={setWallpaper}
           onMaxVideoDurationChange={setMaxVideoDurationSec}
@@ -429,6 +428,23 @@ export function CarouselTool() {
           onClearAllLayers={handleClearAllLayers}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={showExportModal}
+        title="Export Seamless Carousel"
+        subtitle={`${slideCount} slides (${aspect}) · ${jpgCount} JPG, ${mp4Count} MP4`}
+        sectionLabel="Export Quality"
+        options={CAROUSEL_QUALITY_PRESETS.map((p) => ({
+          id: p.id,
+          label: p.label,
+          spec: p.spec,
+        }))}
+        selectedId={qualityId}
+        onSelect={(id) => setQualityId(id as CarouselQualityId)}
+        primaryLabel={`Export ZIP (${qualityPreset.label})`}
+        onConfirm={() => void handleExportZip()}
+        onClose={() => setShowExportModal(false)}
+      />
     </>
   );
 }

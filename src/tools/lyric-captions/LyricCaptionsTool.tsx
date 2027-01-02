@@ -15,6 +15,7 @@ import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
 import { Dropzone } from '../../components/ui/Dropzone';
 import { Button } from '../../components/ui/Button';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import { decodeMediaAudio } from '../../lib/media/audioEngine';
 import { encodeCanvasAnimationToMp4 } from '../../lib/media/mp4Encoder';
 import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUrlRegistry';
@@ -101,16 +102,13 @@ export function LyricCaptionsTool() {
     pushToast,
   } = useStudioStore();
 
-  // Source mode: Video OR Photo + Music
   const [sourceMode, setSourceMode] = useState<LyricSourceMode>('video');
 
-  // Video mode state
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoBaseDims, setVideoBaseDims] = useState({ width: 1080, height: 1920 });
 
-  // Photo + Music mode state
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageEl, setImageEl] = useState<HTMLImageElement | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -119,7 +117,6 @@ export function LyricCaptionsTool() {
   const [aspectId, setAspectId] = useState<LyricAspectId>('9:16');
   const [photoMotion, setPhotoMotion] = useState<LyricPhotoMotionId>('ken-burns-in');
 
-  // Shared lyric & styling state
   const [lines, setLines] = useState<LyricLine[]>(SAMPLE_LINES);
   const [fontId, setFontId] = useState<LyricFontId>('great-vibes');
   const [animationId, setAnimationId] = useState<LyricAnimationId>('ink-fade');
@@ -128,13 +125,13 @@ export function LyricCaptionsTool() {
   const [verticalPosPct, setVerticalPosPct] = useState(68);
   const [scrimOpacity, setScrimOpacity] = useState(0.24);
   const [qualityId, setQualityId] = useState<LyricQualityId>('1080p30');
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcribeStatus, setTranscribeStatus] = useState('');
 
-  // Tap-to-Sync state
   const [isSyncMode, setIsSyncMode] = useState(false);
   const [syncCursor, setSyncCursor] = useState(0);
 
@@ -142,7 +139,6 @@ export function LyricCaptionsTool() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
 
-  // Web Audio playback refs for Photo + Music mode
   const audioCtxRef = useRef<AudioContext | null>(null);
   const audioSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const audioStartCtxTimeRef = useRef(0);
@@ -400,7 +396,6 @@ export function LyricCaptionsTool() {
     setIsSyncMode(false);
   }, [stopPhotoMusicPlayback]);
 
-  // Global Ctrl+V / Cmd+V image paste support
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
@@ -445,7 +440,6 @@ export function LyricCaptionsTool() {
     }
   }, [handleImageFile, pushToast]);
 
-  // Continuous 60fps preview loop (supports both Video & Photo+Music)
   useEffect(() => {
     if (!hasCanvasContent) return;
     let rafId = 0;
@@ -609,7 +603,6 @@ export function LyricCaptionsTool() {
     }
   }, [sourceMode, videoFile, audioFile, isTranscribing, pushToast]);
 
-  // Tap-to-Sync to the beat
   const handleStartTapSync = useCallback(() => {
     if (lines.length === 0) return;
     setIsSyncMode(true);
@@ -668,7 +661,6 @@ export function LyricCaptionsTool() {
     }
   }, [isSyncMode, sourceMode, syncCursor, lines.length, effectiveDuration, pushToast]);
 
-  // Spacebar shortcut while in Tap-to-Sync mode
   useEffect(() => {
     if (!isSyncMode) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -685,7 +677,6 @@ export function LyricCaptionsTool() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isSyncMode, handleStampNextLine]);
 
-  // Export MP4 (handles both Video Mode & Photo + Music Mode)
   const handleExportMp4 = useCallback(async () => {
     if (!hasCanvasContent || effectiveDuration <= 0) return;
 
@@ -838,9 +829,9 @@ export function LyricCaptionsTool() {
     registerExportAction({
       label: 'Export Lyric MP4',
       disabled: !hasCanvasContent || effectiveDuration <= 0,
-      action: hasCanvasContent ? () => void handleExportMp4() : null,
+      action: hasCanvasContent ? () => setExportDialogOpen(true) : null,
     });
-  }, [hasCanvasContent, effectiveDuration, handleExportMp4, registerExportAction]);
+  }, [hasCanvasContent, effectiveDuration, registerExportAction]);
 
   return (
     <>
@@ -864,7 +855,7 @@ export function LyricCaptionsTool() {
         />
       )}
 
-      <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-3 pb-20 sm:p-5 sm:pb-24">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-3 pb-20 sm:p-5 sm:pb-24">
         {!hasCanvasContent ? (
           <div className="w-full max-w-xl space-y-5">
             <div className="text-center">
@@ -880,7 +871,6 @@ export function LyricCaptionsTool() {
                 and export in glowing calligraphy fonts — up to 4K MP4.
               </p>
 
-              {/* Quick Mode Toggle */}
               <div className="mx-auto mt-4 inline-flex items-center gap-1 rounded-xl border border-hairline bg-surface p-1">
                 <button
                   type="button"
@@ -947,18 +937,16 @@ export function LyricCaptionsTool() {
           </div>
         ) : (
           <div className="flex h-full w-full max-w-5xl flex-col items-center justify-center gap-3">
-            {/* Live Calligraphy Preview Canvas */}
-            <div className="relative flex min-h-0 flex-1 w-full items-center justify-center">
+            <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">
               <canvas
                 ref={canvasRef}
                 width={previewWidth}
                 height={previewHeight}
                 onClick={handleTogglePlay}
-                className="max-h-[60dvh] max-w-full cursor-pointer rounded-2xl border border-hairline-strong shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+                className="max-h-full max-w-full cursor-pointer rounded-2xl border border-hairline-strong shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
               />
             </div>
 
-            {/* Active Tap-to-Sync Banner */}
             {isSyncMode && lines[syncCursor] && (
               <div className="flex w-full max-w-2xl items-center justify-between gap-3 rounded-2xl border border-accent bg-accent/15 px-3.5 py-2.5 shadow-lg">
                 <div className="min-w-0">
@@ -989,7 +977,6 @@ export function LyricCaptionsTool() {
               </div>
             )}
 
-            {/* Playback & Timeline Bar */}
             <div className="w-full max-w-2xl shrink-0 rounded-2xl border border-hairline bg-surface/95 p-2.5 shadow-lg">
               <div className="flex items-center gap-2.5">
                 <Button
@@ -1010,7 +997,6 @@ export function LyricCaptionsTool() {
                   {formatDuration(playheadSec)} / {formatDuration(effectiveDuration)}
                 </span>
 
-                {/* Scrubber with lyric blocks */}
                 <div
                   onClick={(e) => {
                     if (!effectiveDuration) return;
@@ -1060,7 +1046,7 @@ export function LyricCaptionsTool() {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => void handleExportMp4()}
+                  onClick={() => setExportDialogOpen(true)}
                   className="hidden shrink-0 sm:inline-flex"
                   icon={<Download className="h-3.5 w-3.5" />}
                 >
@@ -1093,7 +1079,6 @@ export function LyricCaptionsTool() {
           fontSizePx={fontSizePx}
           verticalPosPct={verticalPosPct}
           scrimOpacity={scrimOpacity}
-          qualityId={qualityId}
           onSourceModeChange={handleSourceModeChange}
           onVideoFile={handleVideoFile}
           onClearVideo={handleClearVideo}
@@ -1132,9 +1117,25 @@ export function LyricCaptionsTool() {
           onFontSizeChange={setFontSizePx}
           onVerticalPosChange={setVerticalPosPct}
           onScrimOpacityChange={setScrimOpacity}
-          onQualityChange={setQualityId}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={exportDialogOpen}
+        title="Export Lyric Reel MP4"
+        subtitle={`${exportWidth}×${exportHeight} · ${formatDuration(effectiveDuration)}`}
+        sectionLabel="Export Quality"
+        options={LYRIC_QUALITIES.map((q) => ({
+          id: q.id,
+          label: q.label,
+          spec: q.spec,
+        }))}
+        selectedId={qualityId}
+        onSelect={(id) => setQualityId(id as LyricQualityId)}
+        primaryLabel={`Export ${qualitySpec.label}`}
+        onConfirm={() => void handleExportMp4()}
+        onClose={() => setExportDialogOpen(false)}
+      />
     </>
   );
 }

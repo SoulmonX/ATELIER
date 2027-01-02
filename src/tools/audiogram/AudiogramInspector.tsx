@@ -8,6 +8,21 @@ import type { WaveformStyle } from './waveformRenderer';
 const AUDIO_ACCEPT =
   'audio/*,video/*,.opus,.ogg,.oga,.m4a,.mp3,.wav,.aac,.mov,.mp4,.webm';
 
+export type AudiogramQualityId = '1080p30' | '1080p60' | '4k30';
+
+export const AUDIOGRAM_QUALITIES: Array<{
+  id: AudiogramQualityId;
+  label: string;
+  spec: string;
+  fps: number;
+  bitrate: number;
+  scale: 1 | 2;
+}> = [
+  { id: '1080p30', label: '1080p Standard', spec: '30fps · 10 Mbps · Fast', fps: 30, bitrate: 10_000_000, scale: 1 },
+  { id: '1080p60', label: '1080p · 60fps', spec: '60fps · 16 Mbps · Silky', fps: 60, bitrate: 16_000_000, scale: 1 },
+  { id: '4k30', label: '4K UHD Max (2×)', spec: '30fps · 30 Mbps · Razor sharp', fps: 30, bitrate: 30_000_000, scale: 2 },
+];
+
 interface AudiogramInspectorProps {
   audioName: string | null;
   audioDuration: number;

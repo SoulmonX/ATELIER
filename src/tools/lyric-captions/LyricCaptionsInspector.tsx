@@ -19,14 +19,12 @@ import {
   LYRIC_ASPECTS,
   LYRIC_FONTS,
   LYRIC_PHOTO_MOTIONS,
-  LYRIC_QUALITIES,
   LYRIC_THEMES,
   type LyricAnimationId,
   type LyricAspectId,
   type LyricFontId,
   type LyricLine,
   type LyricPhotoMotionId,
-  type LyricQualityId,
   type LyricSourceMode,
   type LyricThemeId,
 } from './lyricTypes';
@@ -51,7 +49,6 @@ interface LyricCaptionsInspectorProps {
   fontSizePx: number;
   verticalPosPct: number;
   scrimOpacity: number;
-  qualityId: LyricQualityId;
   onSourceModeChange: (mode: LyricSourceMode) => void;
   onVideoFile: (file: File) => void;
   onClearVideo: () => void;
@@ -75,7 +72,6 @@ interface LyricCaptionsInspectorProps {
   onFontSizeChange: (px: number) => void;
   onVerticalPosChange: (pct: number) => void;
   onScrimOpacityChange: (v: number) => void;
-  onQualityChange: (id: LyricQualityId) => void;
 }
 
 export function LyricCaptionsInspector({
@@ -98,7 +94,6 @@ export function LyricCaptionsInspector({
   fontSizePx,
   verticalPosPct,
   scrimOpacity,
-  qualityId,
   onSourceModeChange,
   onVideoFile,
   onClearVideo,
@@ -122,7 +117,6 @@ export function LyricCaptionsInspector({
   onFontSizeChange,
   onVerticalPosChange,
   onScrimOpacityChange,
-  onQualityChange,
 }: LyricCaptionsInspectorProps) {
   const [draftLyrics, setDraftLyrics] = useState('');
   const lrcInputRef = useRef<HTMLInputElement | null>(null);
@@ -221,7 +215,6 @@ export function LyricCaptionsInspector({
         </section>
       ) : (
         <section className="space-y-3 border-t border-hairline pt-4">
-          {/* Background Photo */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
@@ -263,7 +256,6 @@ export function LyricCaptionsInspector({
             )}
           </div>
 
-          {/* Music Clip */}
           <div className="space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
               Music Clip
@@ -305,7 +297,6 @@ export function LyricCaptionsInspector({
             )}
           </div>
 
-          {/* Aspect Ratio */}
           <div className="space-y-1.5">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
               Canvas Aspect
@@ -331,7 +322,6 @@ export function LyricCaptionsInspector({
             </div>
           </div>
 
-          {/* Photo Motion */}
           <div className="space-y-1.5">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
               Photo Motion
@@ -629,38 +619,6 @@ export function LyricCaptionsInspector({
             })}
           </div>
         )}
-      </section>
-
-      {/* Export Quality */}
-      <section className="space-y-2 border-t border-hairline pt-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-          Export Quality
-        </p>
-        <div className="space-y-1.5">
-          {LYRIC_QUALITIES.map((q) => {
-            const active = qualityId === q.id;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => onQualityChange(q.id)}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                  active
-                    ? 'border-accent bg-accent/15'
-                    : 'border-hairline bg-canvas hover:border-hairline-strong'
-                }`}
-              >
-                <div>
-                  <p className={`text-xs font-medium ${active ? 'text-accent' : 'text-ink'}`}>
-                    {q.label}
-                  </p>
-                  <p className="font-mono text-[10px] text-ink-muted">{q.spec}</p>
-                </div>
-                {active && <span className="h-2 w-2 rounded-full bg-accent" />}
-              </button>
-            );
-          })}
-        </div>
       </section>
     </>
   );

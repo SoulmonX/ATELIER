@@ -3,10 +3,15 @@ import { Camera, Pause, Play, RotateCcw } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
 import { Button } from '../../components/ui/Button';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import { encodeCanvasAnimationToMp4 } from '../../lib/media/mp4Encoder';
 import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUrlRegistry';
 import { formatBytes, formatDuration } from '../../lib/utils';
-import { StoryFramesInspector } from './StoryFramesInspector';
+import {
+  STORY_QUALITIES,
+  StoryFramesInspector,
+  type StoryQualityId,
+} from './StoryFramesInspector';
 import {
   STORY_FILTERS,
   STORY_PALETTES,
@@ -67,6 +72,8 @@ export function StoryFramesTool() {
   const [enableMotion, setEnableMotion] = useState(true);
   const [enableGrain, setEnableGrain] = useState(true);
   const [durationSec, setDurationSec] = useState(6);
+  const [qualityId, setQualityId] = useState<StoryQualityId>('1080p30');
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
   const [uiTimeSec, setUiTimeSec] = useState(0);
 
@@ -81,6 +88,10 @@ export function StoryFramesTool() {
   const grainCanvas = useMemo(() => buildFilmGrainCache(), []);
   const palette = STORY_PALETTES.find((p) => p.id === paletteId) ?? STORY_PALETTES[0];
   const filterPreset = STORY_FILTERS.find((f) => f.id === filterId) ?? STORY_FILTERS[0];
+  const qualitySpec = STORY_QUALITIES.find((q) => q.id === qualityId) ?? STORY_QUALITIES[0];
+
+  const exportWidth = OUT_WIDTH * qualitySpec.scale;
+  const exportHeight = OUT_HEIGHT * qualitySpec.scale;
 
   const renderRef = useRef({
     templateId,
@@ -117,11 +128,11 @@ export function StoryFramesTool() {
 
   useEffect(() => {
     setTelemetry({
-      resolution: `${OUT_WIDTH}×${OUT_HEIGHT}`,
+      resolution: `${exportWidth}×${exportHeight}`,
       aspect: '9:16 STORY',
       detail: `${durationSec}s · ${filterPreset.name.toUpperCase()}`,
     });
-  }, [durationSec, filterPreset.name, setTelemetry]);
+  }, [exportWidth, exportHeight, durationSec, filterPreset.name, setTelemetry]);
 
   useEffect(() => {
     return () => {
@@ -265,15 +276,15 @@ export function StoryFramesTool() {
 
   const handleSaveStillPng = useCallback(async () => {
     const c = document.createElement('canvas');
-    c.width = OUT_WIDTH;
-    c.height = OUT_HEIGHT;
+    c.width = exportWidth;
+    c.height = exportHeight;
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
     renderStoryFrame(ctx, {
       width: OUT_WIDTH,
       height: OUT_HEIGHT,
-      scale: 1,
+      scale: qualitySpec.scale,
       templateId,
       palette,
       filterCss: filterPreset.cssFilter,
@@ -293,10 +304,14 @@ export function StoryFramesTool() {
 
     const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
     if (blob) {
-      triggerBlobDownload(blob, `atelier-story-${templateId}.png`);
-      pushToast(`Saved 1080×1920 PNG (${formatBytes(blob.size)})`, 'success');
+      const tag = qualitySpec.scale === 2 ? '4k' : '1080p';
+      triggerBlobDownload(blob, `atelier-story-${templateId}-${tag}.png`);
+      pushToast(`Saved ${exportWidth}×${exportHeight} PNG (${formatBytes(blob.size)})`, 'success');
     }
   }, [
+    exportWidth,
+    exportHeight,
+    qualitySpec.scale,
     templateId,
     palette,
     filterPreset.cssFilter,
@@ -323,20 +338,24 @@ export function StoryFramesTool() {
     setIsPlaying(false);
     videos.forEach((v) => v.videoEl?.pause());
 
-    startExport(`Exporting 1080p Story (${templateId})`, 'Preparing 1080×1920 canvas…', () => {
-      controller.abort();
-    });
+    startExport(
+      `Exporting ${qualitySpec.label} Story (${templateId})`,
+      `Preparing ${exportWidth}×${exportHeight} canvas…`,
+      () => {
+        controller.abort();
+      },
+    );
 
     try {
       const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = OUT_WIDTH;
-      exportCanvas.height = OUT_HEIGHT;
+      exportCanvas.width = exportWidth;
+      exportCanvas.height = exportHeight;
 
       const mp4Blob = await encodeCanvasAnimationToMp4({
         canvas: exportCanvas,
-        fps: 30,
+        fps: qualitySpec.fps,
         durationSec,
-        bitrate: 8_500_000,
+        bitrate: qualitySpec.bitrate,
         signal: controller.signal,
         onProgress: (pct, stage) => updateExport(pct, stage),
         renderFrame: async (ctx, timeSec) => {
@@ -346,7 +365,7 @@ export function StoryFramesTool() {
           renderStoryFrame(ctx, {
             width: OUT_WIDTH,
             height: OUT_HEIGHT,
-            scale: 1,
+            scale: qualitySpec.scale,
             templateId,
             palette,
             filterCss: filterPreset.cssFilter,
@@ -366,10 +385,11 @@ export function StoryFramesTool() {
         },
       });
 
-      const filename = `atelier-story-${templateId}-1080p.mp4`;
+      const tag = qualitySpec.scale === 2 ? '4k' : '1080p';
+      const filename = `atelier-story-${templateId}-${tag}.mp4`;
       triggerBlobDownload(mp4Blob, filename);
       completeExport(`Saved ${filename} (${formatBytes(mp4Blob.size)})`);
-      pushToast(`Exported 1080p Story MP4 (${formatBytes(mp4Blob.size)})`, 'success');
+      pushToast(`Exported ${exportWidth}×${exportHeight} Story MP4 (${formatBytes(mp4Blob.size)})`, 'success');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         pushToast('Story export cancelled', 'warning');
@@ -398,6 +418,9 @@ export function StoryFramesTool() {
     enableGrain,
     grainCanvas,
     durationSec,
+    qualitySpec,
+    exportWidth,
+    exportHeight,
     startExport,
     updateExport,
     completeExport,
@@ -407,25 +430,25 @@ export function StoryFramesTool() {
 
   useEffect(() => {
     registerExportAction({
-      label: 'Export Story MP4',
+      label: 'Export Story',
       disabled: false,
-      action: () => {
-        void handleExportMp4();
-      },
+      action: () => setExportDialogOpen(true),
     });
-  }, [registerExportAction, handleExportMp4]);
+  }, [registerExportAction]);
 
   return (
     <>
-      <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-5 pb-24">
-        <canvas
-          ref={canvasRef}
-          width={Math.round(OUT_WIDTH * PREVIEW_SCALE)}
-          height={Math.round(OUT_HEIGHT * PREVIEW_SCALE)}
-          className="max-h-[68vh] w-auto rounded-2xl border border-hairline-strong shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
-        />
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-4 pb-20 sm:p-5 sm:pb-24">
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <canvas
+            ref={canvasRef}
+            width={Math.round(OUT_WIDTH * PREVIEW_SCALE)}
+            height={Math.round(OUT_HEIGHT * PREVIEW_SCALE)}
+            className="max-h-full max-w-full rounded-2xl border border-hairline-strong shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+          />
+        </div>
 
-        <div className="studio-glass mt-4 flex items-center gap-2 rounded-xl border border-hairline px-3 py-1.5">
+        <div className="studio-glass mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-hairline px-3 py-1.5">
           <Button
             variant="primary"
             size="sm"
@@ -491,6 +514,26 @@ export function StoryFramesTool() {
           onDurationChange={setDurationSec}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={exportDialogOpen}
+        title="Export Story Frame"
+        subtitle={`${exportWidth}×${exportHeight} · ${durationSec}s animated story`}
+        sectionLabel="Export Quality"
+        options={STORY_QUALITIES.map((q) => ({
+          id: q.id,
+          label: q.label,
+          spec: q.spec,
+        }))}
+        selectedId={qualityId}
+        onSelect={(id) => setQualityId(id as StoryQualityId)}
+        primaryLabel={`Export ${qualitySpec.label} MP4`}
+        onConfirm={() => void handleExportMp4()}
+        secondaryActions={[
+          { label: `Save ${qualitySpec.scale === 2 ? '4K' : '1080p'} PNG`, onClick: () => void handleSaveStillPng() },
+        ]}
+        onClose={() => setExportDialogOpen(false)}
+      />
     </>
   );
 }

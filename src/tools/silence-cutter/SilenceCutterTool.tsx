@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, FileCode2, Pause, Play, RotateCcw, Scissors } from 'lucide-react';
+import { AudioLines, Pause, Play, RotateCcw, Scissors } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { InspectorPanel } from '../../components/layout/InspectorPanel';
 import { Dropzone } from '../../components/ui/Dropzone';
 import { Button } from '../../components/ui/Button';
+import { ExportOptionsModal } from '../../components/ui/ExportOptionsModal';
 import {
   concatAudioSegments,
   decodeMediaAudio,
@@ -14,7 +15,15 @@ import { objectUrlRegistry, triggerBlobDownload } from '../../lib/media/objectUr
 import { formatBytes, formatDuration } from '../../lib/utils';
 import { WaveformTimeline } from './WaveformTimeline';
 import { DEAD_AIR_MEDIA_ACCEPT, SilenceCutterInspector } from './SilenceCutterInspector';
-import { buildPremiereXmlBlob, exportTrimmedMp4 } from './silenceExporter';
+import {
+  SILENCE_EXPORT_FORMATS,
+  buildCmx3600EdlBlob,
+  buildPremiereXmlBlob,
+  encodeAudioBufferToWavBlob,
+  exportTrimmedAudioM4a,
+  exportTrimmedVideo,
+  type SilenceExportFormatId,
+} from './silenceExporter';
 
 const URL_SCOPE = 'tool-silence-cutter';
 
@@ -23,49 +32,6 @@ function isAudioOnlyFile(file: File): boolean {
   if (file.type.startsWith('video/')) return false;
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   return ['opus', 'ogg', 'oga', 'mp3', 'wav', 'm4a', 'aac', 'flac'].includes(ext);
-}
-
-function encodeAudioBufferToWavBlob(buffer: AudioBuffer): Blob {
-  const numChannels = buffer.numberOfChannels;
-  const sampleRate = buffer.sampleRate;
-  const length = buffer.length;
-  const bytesPerSample = 2;
-  const blockAlign = numChannels * bytesPerSample;
-  const dataByteLength = length * blockAlign;
-  const arrayBuffer = new ArrayBuffer(44 + dataByteLength);
-  const view = new DataView(arrayBuffer);
-
-  const writeStr = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  };
-
-  writeStr(0, 'RIFF');
-  view.setUint32(4, 36 + dataByteLength, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * blockAlign, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, dataByteLength, true);
-
-  const channels = Array.from({ length: numChannels }, (_, ch) => buffer.getChannelData(ch));
-  let offset = 44;
-  for (let i = 0; i < length; i++) {
-    for (let ch = 0; ch < numChannels; ch++) {
-      const sample = Math.max(-1, Math.min(1, channels[ch][i]));
-      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-      offset += 2;
-    }
-  }
-
-  return new Blob([arrayBuffer], { type: 'audio/wav' });
 }
 
 export function SilenceCutterTool() {
@@ -90,6 +56,8 @@ export function SilenceCutterTool() {
   const [minSilenceMs, setMinSilenceMs] = useState(450);
   const [paddingMs, setPaddingMs] = useState(100);
   const [autoSkipPreview, setAutoSkipPreview] = useState(true);
+  const [exportFormat, setExportFormat] = useState<SilenceExportFormatId>('mp4');
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
@@ -100,6 +68,15 @@ export function SilenceCutterTool() {
   const audioPlayStartCtxRef = useRef(0);
   const audioPlayOffsetSecRef = useRef(0);
   const audioPlayingRef = useRef(false);
+
+  const availableFormats = isAudioOnly
+    ? SILENCE_EXPORT_FORMATS.filter((f) => f.kind === 'audio')
+    : SILENCE_EXPORT_FORMATS;
+
+  const effectiveFormat: SilenceExportFormatId =
+    isAudioOnly && exportFormat !== 'wav' && exportFormat !== 'm4a' ? 'wav' : exportFormat;
+  const activeFormatSpec =
+    SILENCE_EXPORT_FORMATS.find((f) => f.id === effectiveFormat) ?? SILENCE_EXPORT_FORMATS[0];
 
   const analysis = useMemo(() => {
     if (!audioBuffer) return null;
@@ -198,6 +175,7 @@ export function SilenceCutterTool() {
       setMediaFile(file);
       setMediaUrl(url);
       setIsAudioOnly(audioOnly);
+      setExportFormat(audioOnly ? 'wav' : 'mp4');
       setIsPlaying(false);
       setCurrentTimeSec(0);
       audioPlayOffsetSecRef.current = 0;
@@ -361,6 +339,19 @@ export function SilenceCutterTool() {
     pushToast('Exported Premiere Pro / DaVinci Resolve XML timeline', 'success');
   }, [mediaFile, videoSize, analysis, pushToast]);
 
+  const handleExportEdl = useCallback(() => {
+    if (!mediaFile || !analysis) return;
+    const blob = buildCmx3600EdlBlob({
+      sourceFilename: mediaFile.name,
+      keepSegments: analysis.keepSegments,
+      isAudioOnly,
+      fps: 30,
+    });
+    const base = mediaFile.name.replace(/\.[^.]+$/, '');
+    triggerBlobDownload(blob, `${base}-no-dead-air.edl`);
+    pushToast('Exported CMX 3600 EDL cut list (Resolve / Avid / Premiere)', 'success');
+  }, [mediaFile, analysis, isAudioOnly, pushToast]);
+
   const handleExportPrimary = useCallback(async () => {
     if (!mediaUrl || !audioBuffer || !analysis || !mediaFile) return;
 
@@ -370,8 +361,7 @@ export function SilenceCutterTool() {
 
     const base = mediaFile.name.replace(/\.[^.]+$/, '');
 
-    // Instant lossless WAV export for audio-only voice notes & podcasts
-    if (isAudioOnly) {
+    if (effectiveFormat === 'wav') {
       try {
         const trimmedBuffer = concatAudioSegments(audioBuffer, analysis.keepSegments);
         const wavBlob = encodeAudioBufferToWavBlob(trimmedBuffer);
@@ -379,36 +369,57 @@ export function SilenceCutterTool() {
         triggerBlobDownload(wavBlob, filename);
         pushToast(`Saved trimmed WAV (${formatBytes(wavBlob.size)})`, 'success');
       } catch (err) {
-        pushToast(err instanceof Error ? err.message : 'Trimmed audio export failed', 'error');
+        pushToast(err instanceof Error ? err.message : 'Trimmed WAV export failed', 'error');
       }
       return;
     }
 
-    // Video MP4 export
+    if (effectiveFormat === 'm4a') {
+      startExport('Exporting Trimmed M4A Audio', 'Encoding AAC 192 kbps…');
+      try {
+        const m4aBlob = await exportTrimmedAudioM4a({
+          audioBuffer,
+          keepSegments: analysis.keepSegments,
+          onProgress: (pct, stage) => updateExport(pct, stage),
+        });
+        const filename = `${base}-trimmed.m4a`;
+        triggerBlobDownload(m4aBlob, filename);
+        completeExport(`Saved ${filename} (${formatBytes(m4aBlob.size)})`);
+        pushToast(`Saved trimmed M4A (${formatBytes(m4aBlob.size)})`, 'success');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Trimmed M4A export failed';
+        failExport(msg);
+        pushToast(msg, 'error');
+      }
+      return;
+    }
+
+    const fmtLabel = activeFormatSpec.label;
     const controller = new AbortController();
-    startExport('Exporting Trimmed Video (No Dead Air)', 'Preparing local encoder…', () => {
+    startExport(`Exporting Trimmed ${fmtLabel} (No Dead Air)`, 'Preparing local encoder…', () => {
       controller.abort();
     });
 
     try {
-      const mp4Blob = await exportTrimmedMp4({
+      const videoBlob = await exportTrimmedVideo({
         videoUrl: mediaUrl,
         audioBuffer,
         keepSegments: analysis.keepSegments,
+        format: effectiveFormat,
         fps: 30,
         signal: controller.signal,
         onProgress: (pct, stage) => updateExport(pct, stage),
       });
 
-      const filename = `${base}-trimmed.mp4`;
-      triggerBlobDownload(mp4Blob, filename);
-      completeExport(`Saved ${filename} (${formatBytes(mp4Blob.size)})`);
-      pushToast(`Saved trimmed MP4 (${formatBytes(mp4Blob.size)})`, 'success');
+      const filename = `${base}-trimmed.${activeFormatSpec.ext}`;
+      triggerBlobDownload(videoBlob, filename);
+      completeExport(`Saved ${filename} (${formatBytes(videoBlob.size)})`);
+      pushToast(`Saved trimmed ${fmtLabel} (${formatBytes(videoBlob.size)})`, 'success');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        pushToast('Trimmed MP4 export cancelled', 'warning');
+        pushToast(`Trimmed ${fmtLabel} export cancelled`, 'warning');
       } else {
-        const msg = err instanceof Error ? err.message : 'Trimmed MP4 export failed';
+        const msg = err instanceof Error ? err.message : `Trimmed ${fmtLabel} export failed`;
         failExport(msg);
         pushToast(msg, 'error');
       }
@@ -418,7 +429,8 @@ export function SilenceCutterTool() {
     audioBuffer,
     analysis,
     mediaFile,
-    isAudioOnly,
+    effectiveFormat,
+    activeFormatSpec,
     stopWebAudioPlayback,
     startExport,
     updateExport,
@@ -429,17 +441,15 @@ export function SilenceCutterTool() {
 
   useEffect(() => {
     registerExportAction({
-      label: isAudioOnly ? 'Export Trimmed WAV' : 'Export Trimmed MP4',
+      label: 'Export',
       disabled: !analysis,
-      action: () => {
-        void handleExportPrimary();
-      },
+      action: () => setExportDialogOpen(true),
     });
-  }, [analysis, isAudioOnly, registerExportAction, handleExportPrimary]);
+  }, [analysis, registerExportAction]);
 
   return (
     <>
-      <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-5 pb-24">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center overflow-hidden p-4 pb-20 sm:p-5 sm:pb-24">
         {!mediaUrl ? (
           <div className="w-full max-w-lg space-y-5">
             <div className="text-center">
@@ -448,8 +458,8 @@ export function SilenceCutterTool() {
               </span>
               <h1 className="mt-1 font-serif text-4xl text-ink">Remove Dead Air Instantly</h1>
               <p className="mt-1.5 text-xs text-ink-secondary">
-                Drop any talking-head video, podcast, or WhatsApp voice note to automatically cut
-                pauses, preview live jump-cuts, and export clean MP4, WAV, or Premiere/DaVinci XML.
+                Drop any talking-head video, podcast, or WhatsApp voice note to cut pauses and
+                export clean MP4, MOV, WebM, MKV, WAV, M4A, XML, or CMX 3600 EDL.
               </p>
             </div>
             <Dropzone
@@ -460,8 +470,7 @@ export function SilenceCutterTool() {
             />
           </div>
         ) : (
-          <div className="flex w-full max-w-4xl flex-col gap-4">
-            {/* Video Preview OR Studio Audio Card */}
+          <div className="flex w-full max-w-4xl flex-col gap-3 sm:gap-4">
             {isAudioOnly ? (
               <div className="mx-auto flex w-full max-w-xl items-center gap-4 rounded-2xl border border-hairline bg-surface/95 p-5 shadow-xl">
                 <div
@@ -501,7 +510,7 @@ export function SilenceCutterTool() {
                     });
                   }}
                   onEnded={() => setIsPlaying(false)}
-                  className="max-h-[44vh] rounded-2xl border border-hairline-strong bg-black shadow-2xl"
+                  className="max-h-[42vh] rounded-2xl border border-hairline-strong bg-black shadow-2xl"
                 />
               </div>
             )}
@@ -540,27 +549,17 @@ export function SilenceCutterTool() {
                   {autoSkipPreview ? 'AUTO-SKIP LIVE' : 'RAW PLAYBACK'}
                 </span>
                 <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!analysis}
-                  onClick={handleExportXml}
-                  icon={<FileCode2 className="h-3.5 w-3.5" />}
-                >
-                  XML
-                </Button>
-                <Button
                   variant="primary"
                   size="sm"
                   disabled={!analysis}
-                  onClick={() => void handleExportPrimary()}
+                  onClick={() => setExportDialogOpen(true)}
                   icon={<Scissors className="h-3.5 w-3.5" />}
                 >
-                  {isAudioOnly ? 'Export WAV' : 'Export MP4'}
+                  Export
                 </Button>
               </div>
             </div>
 
-            {/* Interactive Waveform Timeline */}
             {analysis && (
               <WaveformTimeline
                 peaks={peaks}
@@ -589,10 +588,34 @@ export function SilenceCutterTool() {
           onMinSilenceMsChange={setMinSilenceMs}
           onPaddingMsChange={setPaddingMs}
           onAutoSkipPreviewChange={setAutoSkipPreview}
-          onExportPrimary={() => void handleExportPrimary()}
-          onExportXml={handleExportXml}
         />
       </InspectorPanel>
+
+      <ExportOptionsModal
+        open={exportDialogOpen}
+        title="Export Trimmed Media"
+        subtitle={
+          analysis
+            ? `${formatDuration(analysis.trimmedDuration)} trimmed · ${analysis.silenceSegments.length} cuts removed`
+            : undefined
+        }
+        sectionLabel="Output Format"
+        options={availableFormats.map((f) => ({
+          id: f.id,
+          label: `.${f.label}`,
+          spec: f.hint,
+          badge: f.kind,
+        }))}
+        selectedId={effectiveFormat}
+        onSelect={(id) => setExportFormat(id as SilenceExportFormatId)}
+        primaryLabel={`Export ${activeFormatSpec.label}`}
+        onConfirm={() => void handleExportPrimary()}
+        secondaryActions={[
+          { label: 'Premiere / Resolve XML', onClick: handleExportXml },
+          { label: 'CMX 3600 EDL', onClick: handleExportEdl },
+        ]}
+        onClose={() => setExportDialogOpen(false)}
+      />
     </>
   );
 }
