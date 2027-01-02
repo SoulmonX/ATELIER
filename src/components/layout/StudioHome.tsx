@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Compass, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Coffee, Compass, Moon, Sun } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { AtelierLogo } from '../ui/AtelierLogo';
 import { Button } from '../ui/Button';
 import { StudioTourModal } from '../ui/StudioTourModal';
+
+const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/hardiksolanki';
 
 export function StudioHome() {
   const { activeTool, theme, toggleTheme, openTool } = useStudioStore();
@@ -77,14 +79,28 @@ export function StudioHome() {
           <ArrowRight className="h-4 w-4" />
         </Button>
 
-        <button
-          type="button"
-          onClick={() => setTourOpen(true)}
-          className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] uppercase text-ink-secondary transition-colors hover:text-ink"
-        >
-          <Compass className="h-3.5 w-3.5 text-accent" />
-          Quick Tour
-        </button>
+        <div className="mt-4 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[11px] tracking-[0.08em] uppercase text-ink-secondary transition-colors hover:text-ink"
+          >
+            <Compass className="h-3.5 w-3.5 text-accent" />
+            Quick Tour
+          </button>
+
+          <span className="text-ink-muted/40">·</span>
+
+          <a
+            href={BUY_ME_A_COFFEE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[11px] tracking-[0.08em] uppercase text-ink-secondary transition-colors hover:text-accent"
+          >
+            <Coffee className="h-3.5 w-3.5 text-accent" />
+            Support
+          </a>
+        </div>
       </motion.main>
 
       <StudioTourModal

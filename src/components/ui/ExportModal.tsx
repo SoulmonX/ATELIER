@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   CheckCircle2,
+  Coffee,
   Download,
   Film,
   Image as ImageIcon,
@@ -16,6 +17,8 @@ import { canShareMediaFiles, isIOSDevice, shareMediaFiles } from '../../lib/medi
 import { forceBlobDownload } from '../../lib/media/objectUrlRegistry';
 import { formatBytes } from '../../lib/utils';
 import { Button } from './Button';
+
+const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/hardiksolanki';
 
 export function ExportModal() {
   const { exportJob, closeExport, pushToast } = useStudioStore();
@@ -184,6 +187,23 @@ export function ExportModal() {
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {exportJob.isComplete && !exportJob.error && (
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas/70 px-3 py-2">
+                <span className="text-[11px] text-ink-secondary">
+                  Saved you time?
+                </span>
+                <a
+                  href={BUY_ME_A_COFFEE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/12 px-2.5 py-1 font-mono text-[11px] font-medium text-accent transition-colors hover:bg-accent/20"
+                >
+                  <Coffee className="h-3.5 w-3.5" />
+                  <span>Buy me a coffee</span>
+                </a>
               </div>
             )}
 

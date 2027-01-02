@@ -16,7 +16,13 @@ export function App() {
   const { view, activeTool, theme } = useStudioStore();
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    root.setAttribute('data-theme', theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0B0B0C' : '#F5F4F0');
+    }
   }, [theme]);
 
   return (
